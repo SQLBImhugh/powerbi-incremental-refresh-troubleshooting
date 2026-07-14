@@ -1,0 +1,2859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A comprehensive troubleshooting guide for Power BI incremental refresh on Import-mode semantic models.">
+  <title>Power BI Incremental Refresh Troubleshooting Guide</title>
+  <script>
+    (() => {
+      const param = new URLSearchParams(window.location.search).get("scoutTheme");
+      const theme =
+        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --cp-bg: #f7f4ef;
+      --cp-bg-elevated: #fcfbf8;
+      --cp-surface: #ffffff;
+      --cp-surface-soft: #f5f5f5;
+      --cp-border: #dedede;
+      --cp-border-strong: #919191;
+      --cp-text: #242424;
+      --cp-text-muted: #5c5c5c;
+      --cp-text-soft: #6f6f6f;
+      --cp-accent: #b11f4b;
+      --cp-accent-hover: #9a1a41;
+      --cp-accent-soft: rgba(177, 31, 75, 0.08);
+      --cp-accent-fg: #ffffff;
+      --cp-success: #16a34a;
+      --cp-danger: #dc2626;
+      --cp-warning: #f59e0b;
+      --cp-link: #0078d4;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+      --cp-overlay: rgba(255, 255, 255, 0.8);
+      --cp-panel: rgba(255, 255, 255, 0.86);
+      --cp-panel-strong: rgba(255, 255, 255, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.55);
+      --cp-highlight: rgba(177, 31, 75, 0.12);
+    }
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --cp-bg: #3d3b3a;
+      --cp-bg-elevated: #343231;
+      --cp-surface: #292929;
+      --cp-surface-soft: #2e2e2e;
+      --cp-border: #474747;
+      --cp-border-strong: #5f5f5f;
+      --cp-text: #dedede;
+      --cp-text-muted: #919191;
+      --cp-text-soft: #b0b0b0;
+      --cp-accent: #fd8ea1;
+      --cp-accent-hover: #fb7b91;
+      --cp-accent-soft: rgba(253, 142, 161, 0.14);
+      --cp-accent-fg: #1a1a1a;
+      --cp-success: #4ade80;
+      --cp-danger: #f87171;
+      --cp-warning: #fbbf24;
+      --cp-link: #4da6ff;
+      --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+      --cp-overlay: rgba(41, 41, 41, 0.88);
+      --cp-panel: rgba(41, 41, 41, 0.72);
+      --cp-panel-strong: rgba(41, 41, 41, 0.96);
+      --cp-sheen: rgba(255, 255, 255, 0.04);
+      --cp-highlight: rgba(253, 142, 161, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 20px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--cp-bg);
+      color: var(--cp-text);
+      font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    a {
+      color: var(--cp-link);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--cp-accent);
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      z-index: 1000;
+      transform: translateY(-160%);
+      padding: 8px 12px;
+      border: 1px solid var(--cp-border-strong);
+      border-radius: 0.625rem;
+      background: var(--cp-surface);
+      color: var(--cp-text);
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    .hero {
+      border-bottom: 1px solid var(--cp-border);
+      background: var(--cp-bg-elevated);
+    }
+
+    .hero-inner {
+      width: min(1440px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 48px 0 36px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--cp-accent);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      margin-top: 0;
+      line-height: 1.22;
+    }
+
+    h1 {
+      max-width: 980px;
+      margin-bottom: 16px;
+      font-size: clamp(2.1rem, 5vw, 4.2rem);
+      letter-spacing: -0.04em;
+    }
+
+    h2 {
+      margin-bottom: 16px;
+      font-size: clamp(1.6rem, 3vw, 2.35rem);
+      letter-spacing: -0.025em;
+    }
+
+    h3 {
+      margin-bottom: 10px;
+      font-size: 1.22rem;
+    }
+
+    h4 {
+      margin-bottom: 8px;
+      font-size: 1rem;
+    }
+
+    p {
+      margin-top: 0;
+    }
+
+    .hero-copy {
+      max-width: 980px;
+      margin-bottom: 24px;
+      color: var(--cp-text-muted);
+      font-size: 1.08rem;
+    }
+
+    .hero-meta,
+    .button-row,
+    .filter-row,
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hero-meta {
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 4px 9px;
+      border: 1px solid var(--cp-border);
+      border-radius: 999px;
+      background: var(--cp-surface);
+      color: var(--cp-text-muted);
+      font-size: 0.8rem;
+      font-weight: 650;
+      line-height: 1.1;
+    }
+
+    .badge.official {
+      border-color: var(--cp-success);
+      color: var(--cp-success);
+    }
+
+    .badge.recommendation {
+      border-color: var(--cp-link);
+      color: var(--cp-link);
+    }
+
+    .badge.warning {
+      border-color: var(--cp-warning);
+      color: var(--cp-warning);
+    }
+
+    .badge.danger {
+      border-color: var(--cp-danger);
+      color: var(--cp-danger);
+    }
+
+    .primary-button,
+    .secondary-button,
+    .filter-button,
+    .triage-button,
+    .copy-button {
+      min-height: 40px;
+      border-radius: 0.625rem;
+      padding: 8px 12px;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .primary-button {
+      border: 1px solid var(--cp-accent);
+      background: var(--cp-accent);
+      color: var(--cp-accent-fg);
+      font-weight: 700;
+    }
+
+    .primary-button:hover {
+      border-color: var(--cp-accent-hover);
+      background: var(--cp-accent-hover);
+    }
+
+    .secondary-button,
+    .filter-button,
+    .triage-button,
+    .copy-button {
+      border: 1px solid var(--cp-border);
+      background: var(--cp-surface);
+      color: var(--cp-text);
+    }
+
+    .secondary-button:hover,
+    .filter-button:hover,
+    .triage-button:hover,
+    .copy-button:hover,
+    .filter-button.active,
+    .triage-button.active {
+      border-color: var(--cp-accent);
+      background: var(--cp-accent-soft);
+      color: var(--cp-accent);
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: minmax(240px, 290px) minmax(0, 1fr);
+      gap: 28px;
+      width: min(1440px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 64px;
+    }
+
+    .sidebar {
+      align-self: start;
+      position: sticky;
+      top: 16px;
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+      padding: 16px;
+      border: 1px solid var(--cp-border);
+      border-radius: 16px;
+      background: var(--cp-surface);
+      box-shadow: 0 1px 2px var(--cp-border);
+    }
+
+    .search-label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--cp-text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .search-input,
+    .triage-select {
+      width: 100%;
+      min-height: 42px;
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      padding: 8px 10px;
+      background: var(--cp-bg-elevated);
+      color: var(--cp-text);
+    }
+
+    .search-input:focus,
+    .triage-select:focus,
+    button:focus-visible,
+    a:focus-visible,
+    summary:focus-visible,
+    input:focus-visible {
+      outline: 3px solid var(--cp-highlight);
+      outline-offset: 2px;
+    }
+
+    .nav-title {
+      margin: 18px 0 8px;
+      color: var(--cp-text-muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .sidebar nav a {
+      display: block;
+      margin: 2px 0;
+      padding: 7px 8px;
+      border-radius: 0.625rem;
+      color: var(--cp-text-muted);
+      text-decoration: none;
+    }
+
+    .sidebar nav a:hover {
+      background: var(--cp-accent-soft);
+      color: var(--cp-accent);
+    }
+
+    main {
+      min-width: 0;
+    }
+
+    .section {
+      margin-bottom: 28px;
+      padding: 24px;
+      border: 1px solid var(--cp-border);
+      border-radius: 16px;
+      background: var(--cp-surface);
+      box-shadow: 0 1px 2px var(--cp-border);
+    }
+
+    .section-intro {
+      max-width: 940px;
+      color: var(--cp-text-muted);
+    }
+
+    .callout {
+      margin: 16px 0;
+      padding: 16px;
+      border: 1px solid var(--cp-border);
+      border-left: 4px solid var(--cp-accent);
+      border-radius: 0.625rem;
+      background: var(--cp-accent-soft);
+    }
+
+    .callout.warning {
+      border-left-color: var(--cp-warning);
+      background: var(--cp-surface-soft);
+    }
+
+    .callout.danger {
+      border-left-color: var(--cp-danger);
+      background: var(--cp-surface-soft);
+    }
+
+    .callout.success {
+      border-left-color: var(--cp-success);
+      background: var(--cp-surface-soft);
+    }
+
+    .callout p:last-child,
+    .card p:last-child {
+      margin-bottom: 0;
+    }
+
+    .grid-2,
+    .grid-3,
+    .grid-4 {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .grid-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .card {
+      padding: 16px;
+      border: 1px solid var(--cp-border);
+      border-radius: 16px;
+      background: var(--cp-bg-elevated);
+    }
+
+    .card.compact {
+      padding: 12px;
+    }
+
+    .card-label {
+      margin-bottom: 6px;
+      color: var(--cp-accent);
+      font-size: 0.78rem;
+      font-weight: 750;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .muted {
+      color: var(--cp-text-muted);
+    }
+
+    .soft {
+      color: var(--cp-text-soft);
+    }
+
+    .small {
+      font-size: 0.86rem;
+    }
+
+    .cite {
+      font-size: 0.78em;
+      font-weight: 700;
+      text-decoration: none;
+      vertical-align: super;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin: 20px 0;
+    }
+
+    .flow-step {
+      position: relative;
+      min-height: 92px;
+      padding: 12px;
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      background: var(--cp-bg-elevated);
+      text-align: center;
+    }
+
+    .flow-step strong {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--cp-accent);
+    }
+
+    .triage-panel {
+      margin-top: 16px;
+      min-height: 160px;
+      padding: 18px;
+      border: 1px solid var(--cp-border);
+      border-radius: 16px;
+      background: var(--cp-surface-soft);
+    }
+
+    .triage-panel ol {
+      margin-bottom: 0;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 16px 0;
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+    }
+
+    table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+      background: var(--cp-surface);
+    }
+
+    th,
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--cp-border);
+      vertical-align: top;
+      text-align: left;
+    }
+
+    th {
+      background: var(--cp-surface-soft);
+      color: var(--cp-text);
+      font-size: 0.84rem;
+      letter-spacing: 0.02em;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .tool-row:target {
+      background: var(--cp-highlight);
+      outline: 2px solid var(--cp-accent);
+      outline-offset: -2px;
+    }
+
+    .tool-row td:first-child {
+      font-weight: 700;
+    }
+
+    code,
+    pre {
+      font-family: Consolas, "Courier New", Courier, monospace;
+    }
+
+    code {
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--cp-surface-soft);
+      color: var(--cp-text);
+      font-size: 0.9em;
+    }
+
+    .code-block {
+      position: relative;
+      margin: 14px 0;
+    }
+
+    pre {
+      max-width: 100%;
+      overflow: auto;
+      margin: 0;
+      padding: 16px;
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      background: var(--cp-bg-elevated);
+      color: var(--cp-text);
+      font-size: 0.87rem;
+      line-height: 1.5;
+      tab-size: 2;
+    }
+
+    .copy-button {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      min-height: 32px;
+      padding: 4px 8px;
+      font-size: 0.76rem;
+    }
+
+    .filter-row {
+      margin: 14px 0;
+    }
+
+    .filter-button {
+      min-height: 34px;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+    }
+
+    .symptom-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .symptom-card {
+      padding: 16px;
+      border: 1px solid var(--cp-border);
+      border-radius: 16px;
+      background: var(--cp-bg-elevated);
+    }
+
+    .symptom-card[hidden] {
+      display: none;
+    }
+
+    .symptom-card h3 {
+      padding-right: 8px;
+    }
+
+    .symptom-card dl {
+      margin: 0;
+    }
+
+    .symptom-card dt {
+      margin-top: 10px;
+      color: var(--cp-text-muted);
+      font-size: 0.78rem;
+      font-weight: 750;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .symptom-card dd {
+      margin: 2px 0 0;
+    }
+
+    .search-status {
+      color: var(--cp-text-muted);
+      font-size: 0.84rem;
+    }
+
+    details {
+      margin: 12px 0;
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      background: var(--cp-bg-elevated);
+    }
+
+    summary {
+      padding: 13px 14px;
+      color: var(--cp-text);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    details > div {
+      padding: 0 14px 14px;
+    }
+
+    .checklist {
+      display: grid;
+      gap: 8px;
+      padding: 0;
+      list-style: none;
+    }
+
+    .checklist label {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 8px;
+      align-items: start;
+      padding: 10px;
+      border: 1px solid var(--cp-border);
+      border-radius: 0.625rem;
+      background: var(--cp-bg-elevated);
+    }
+
+    .checklist input {
+      margin-top: 3px;
+      accent-color: var(--cp-accent);
+    }
+
+    .progress {
+      height: 10px;
+      overflow: hidden;
+      margin: 10px 0 4px;
+      border: 1px solid var(--cp-border);
+      border-radius: 999px;
+      background: var(--cp-surface-soft);
+    }
+
+    .progress-bar {
+      width: 0;
+      height: 100%;
+      background: var(--cp-accent);
+      transition: width 140ms ease;
+    }
+
+    .source-list {
+      columns: 2;
+      column-gap: 28px;
+      padding-left: 22px;
+    }
+
+    .source-list li {
+      break-inside: avoid;
+      margin-bottom: 10px;
+    }
+
+    .source-list a {
+      overflow-wrap: anywhere;
+    }
+
+    .footer {
+      width: min(1440px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 0 0 40px;
+      color: var(--cp-text-muted);
+      font-size: 0.84rem;
+    }
+
+    .back-top {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 100;
+      display: none;
+      min-width: 44px;
+      min-height: 44px;
+      border: 1px solid var(--cp-border);
+      border-radius: 999px;
+      background: var(--cp-surface);
+      color: var(--cp-accent);
+      font-weight: 800;
+      box-shadow: 0 1px 2px var(--cp-border);
+    }
+
+    .back-top.visible {
+      display: block;
+    }
+
+    ul,
+    ol {
+      padding-left: 22px;
+    }
+
+    li + li {
+      margin-top: 5px;
+    }
+
+    .no-print {
+      display: initial;
+    }
+
+    @media (max-width: 1100px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: static;
+        max-height: none;
+      }
+
+      .sidebar nav {
+        columns: 2;
+      }
+
+      .grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .flow {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 760px) {
+      .hero-inner,
+      .shell,
+      .footer {
+        width: min(100% - 20px, 1440px);
+      }
+
+      .hero-inner {
+        padding-top: 32px;
+      }
+
+      .section {
+        padding: 18px;
+      }
+
+      .grid-2,
+      .grid-3,
+      .grid-4,
+      .symptom-grid,
+      .flow {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar nav {
+        columns: 1;
+      }
+
+      .source-list {
+        columns: 1;
+      }
+    }
+
+    @media print {
+      body {
+        background: var(--cp-surface);
+      }
+
+      .hero {
+        background: var(--cp-surface);
+      }
+
+      .hero-inner,
+      .shell,
+      .footer {
+        width: 100%;
+      }
+
+      .shell {
+        display: block;
+        padding-top: 0;
+      }
+
+      .sidebar,
+      .no-print,
+      .back-top,
+      .copy-button {
+        display: none !important;
+      }
+
+      .section,
+      .card,
+      .symptom-card,
+      details {
+        break-inside: avoid;
+        box-shadow: none;
+      }
+
+      details > div {
+        display: block;
+      }
+
+      a {
+        color: var(--cp-text);
+        text-decoration: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to guide</a>
+
+  <header class="hero" id="top">
+    <div class="hero-inner">
+      <p class="eyebrow">Power BI operational guide</p>
+      <h1>Incremental Refresh Troubleshooting for Import-Mode Semantic Models</h1>
+      <p class="hero-copy">
+        A symptom-first guide for diagnosing configuration, query folding, service refresh,
+        partition, gateway, capacity, API, deployment, and data-correctness failures. It
+        emphasizes evidence collection and the least-destructive recovery path.
+      </p>
+      <div class="hero-meta">
+        <span class="badge official">Research current through July 14, 2026</span>
+        <span class="badge">Scope: Import mode</span>
+        <span class="badge">Advanced sections: Premium / PPU / Fabric / Embedded</span>
+        <span class="badge warning">Version-sensitive limits are dated</span>
+      </div>
+      <div class="button-row no-print">
+        <a class="primary-button" href="#triage">Start five-minute triage</a>
+        <button class="secondary-button" id="printButton" type="button">Print / Save PDF</button>
+        <button class="secondary-button" id="themeButton" type="button">Toggle theme</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="sidebar no-print" aria-label="Guide navigation">
+      <label class="search-label" for="guideSearch">Filter symptom cards</label>
+      <input class="search-input" id="guideSearch" type="search" placeholder="Example: timeout, duplicate, gateway">
+      <p class="search-status" id="searchStatus" aria-live="polite">Showing all symptom cards</p>
+
+      <p class="nav-title">Navigate</p>
+      <nav>
+        <a href="#scope">Scope and core model</a>
+        <a href="#triage">Five-minute triage</a>
+        <a href="#capabilities">Capability matrix</a>
+        <a href="#symptoms">Symptom matrix</a>
+        <a href="#configuration">Configuration and folding</a>
+        <a href="#policy">Policy and correctness</a>
+        <a href="#initial-refresh">Initial refresh</a>
+        <a href="#observability">Observability</a>
+        <a href="#tools">Tools and use cases</a>
+        <a href="#gateway-capacity">Gateway and capacity</a>
+        <a href="#xmla">XMLA and partition repair</a>
+        <a href="#deployment">Deployment and schema</a>
+        <a href="#validation">Correctness validation</a>
+        <a href="#runbooks">Recovery runbooks</a>
+        <a href="#prevention">Prevention checklist</a>
+        <a href="#escalation">Escalation package</a>
+        <a href="#sources">Sources</a>
+      </nav>
+
+      <p class="nav-title">Evidence legend</p>
+      <div class="badge-row">
+        <span class="badge official">Documented</span>
+        <span class="badge recommendation">Recommended</span>
+        <span class="badge danger">Destructive risk</span>
+      </div>
+    </aside>
+
+    <main id="main-content">
+      <section class="section" id="scope">
+        <p class="eyebrow">Mental model</p>
+        <h2>What incremental refresh actually does</h2>
+        <p class="section-intro">
+          Power BI publishes an incremental-refresh table initially as a single partition.
+          The first service refresh applies the policy, creates historical and recent
+          partitions, substitutes different <code>RangeStart</code> and
+          <code>RangeEnd</code> values for each partition, loads the archive range, and
+          recalculates model objects. Later refreshes process the configured recent window,
+          create new periods, merge completed periods, and remove periods outside retention.
+          <a class="cite" href="#source-1">[1]</a><a class="cite" href="#source-4">[4]</a>
+        </p>
+
+        <div class="flow" aria-label="Refresh evidence chain">
+          <div class="flow-step">
+            <strong>1. Policy</strong>
+            Parameters, boundaries, archive and refresh windows.
+          </div>
+          <div class="flow-step">
+            <strong>2. Source query</strong>
+            Bounded data-bearing request(s) per partition, ideally filtered at source.
+          </div>
+          <div class="flow-step">
+            <strong>3. Mashup / gateway</strong>
+            Credentials, privacy, local transforms, transfer and spooling.
+          </div>
+          <div class="flow-step">
+            <strong>4. Tabular engine</strong>
+            Partition processing, VertiPaq encoding, relationships and calculation.
+          </div>
+          <div class="flow-step">
+            <strong>5. Capacity / result</strong>
+            Memory, CPU, throttling, commit state and data correctness.
+          </div>
+        </div>
+
+        <div class="callout success">
+          <strong>The decisive test:</strong> for every partition, can you prove that each
+          data-bearing source request was bounded by a predicate equivalent to
+          <code>[Date] &gt;= RangeStart and [Date] &lt; RangeEnd</code>? If not, the model
+          might be partitioned in Power BI while repeatedly scanning the full source.
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <p class="card-label">Configuration failure</p>
+            <h3>Desktop cannot define or efficiently preview the policy</h3>
+            <p>Start with parameter names/types, filter expression, date semantics, and query folding.</p>
+          </article>
+          <article class="card">
+            <p class="card-label">Operational failure</p>
+            <h3>The service cannot finish or reliably process partitions</h3>
+            <p>Separate source, gateway/Mashup, engine, capacity, credential, and orchestration evidence.</p>
+          </article>
+          <article class="card">
+            <p class="card-label">Correctness failure</p>
+            <h3>Refresh succeeds but data is missing, duplicated, stale, or undeleted</h3>
+            <p>Validate boundaries, late arrivals, mutable partition dates, change detection, and historical deletes.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="triage">
+        <p class="eyebrow">Start here</p>
+        <h2>Five-minute triage</h2>
+        <p class="section-intro">
+          Capture evidence before retrying, republishing, changing the policy, or deleting
+          partitions. Repeated retries can hide the original error or increase capacity and
+          source pressure.
+        </p>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Capture the incident identity</h3>
+            <ol>
+              <li>Workspace ID, semantic model ID, model name, owner.</li>
+              <li>Refresh ID/request ID, start and end time in UTC, trigger path.</li>
+              <li>Initial refresh or later refresh; manual, scheduled, <a href="#tool-rest-api">REST</a>, or <a href="#tool-xmla">XMLA</a>.</li>
+              <li>Capacity/SKU, gateway cluster and source endpoint.</li>
+              <li>Failing table/partition and complete engine message.</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>Classify the first failing stage</h3>
+            <ol>
+              <li>No source request: policy, credentials, privacy, dynamic source, gateway mapping.</li>
+              <li>Unbounded source request: folding or native-query parameterization.</li>
+              <li>Bounded but slow request: source plan, locks, indexing, range size, network.</li>
+              <li>Source completes, Mashup is expensive: local transforms, buffering, joins.</li>
+              <li>Engine/capacity fails: encoding, calculation, memory, parallelism, throttling.</li>
+            </ol>
+          </div>
+        </div>
+
+        <h3>Choose the lane that best matches the incident</h3>
+        <div class="button-row no-print" id="triageButtons">
+          <button class="triage-button active" type="button" data-lane="desktop" aria-pressed="true">Desktop setup</button>
+          <button class="triage-button" type="button" data-lane="initial" aria-pressed="false">Initial service refresh</button>
+          <button class="triage-button" type="button" data-lane="recurring" aria-pressed="false">Recurring refresh</button>
+          <button class="triage-button" type="button" data-lane="correctness" aria-pressed="false">Data correctness</button>
+          <button class="triage-button" type="button" data-lane="api" aria-pressed="false">API / advanced model</button>
+        </div>
+        <div class="triage-panel" id="triagePanel" aria-live="polite"></div>
+
+        <div class="callout danger">
+          <strong>Do not start with:</strong> deleting or renaming partitions, changing
+          <code>RangeStart</code>/<code>RangeEnd</code> merely to force a reload,
+          republishing a production PBIX, or using <code>partialBatch</code> without an
+          automated recovery plan.
+        </div>
+      </section>
+
+      <section class="section" id="capabilities">
+        <p class="eyebrow">Apply the right procedure</p>
+        <h2>Capability and limit matrix</h2>
+        <p class="section-intro">
+          The recovery options differ materially by hosting. Treat these values as current
+          through July 14, 2026 and verify the linked documentation before automating around
+          a fixed limit.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>Power BI Pro / shared capacity</th>
+                <th>PPU / Premium / Fabric / Embedded</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Incremental refresh policy</td>
+                <td>Supported</td>
+                <td>Supported</td>
+              </tr>
+              <tr>
+                <td>Standard service refresh time limit</td>
+                <td>Two hours</td>
+                <td>Five hours for ordinary service refresh</td>
+              </tr>
+              <tr>
+                <td><a href="#tool-rest-api">Enhanced REST</a> refresh time limit</td>
+                <td>Not available</td>
+                <td>Five hours per attempt by default; configurable, with total duration including retries limited to 24 hours</td>
+              </tr>
+              <tr>
+                <td><a href="#tool-xmla">XMLA</a> refresh time limit</td>
+                <td>No <a href="#tool-xmla">XMLA</a> write access</td>
+                <td>The ordinary five-hour service limit is not imposed; source, client, memory and capacity limits still apply</td>
+              </tr>
+              <tr>
+                <td>Scheduled refreshes in UI</td>
+                <td>Up to eight daily</td>
+                <td>Up to 48 daily</td>
+              </tr>
+              <tr>
+                <td><a href="#tool-xmla">XMLA</a> partition inspection / write</td>
+                <td>No <a href="#tool-xmla">XMLA</a> write access</td>
+                <td>Available when <a href="#tool-xmla">XMLA</a> and permissions are enabled</td>
+              </tr>
+              <tr>
+                <td><a href="#tool-rest-api">Enhanced refresh REST API</a></td>
+                <td>Not available</td>
+                <td>Available; granular objects, timeout, retries, cancellation</td>
+              </tr>
+              <tr>
+                <td>Large semantic model storage</td>
+                <td>Default model limit applies</td>
+                <td>Available on supported SKUs; enable before the initial historical load</td>
+              </tr>
+              <tr>
+                <td>Selective historical repair</td>
+                <td>Generally requires policy/window change and full service reprocessing</td>
+                <td>Target partitions with <a href="#tool-xmla">XMLA</a>/<a href="#tool-tmsl">TMSL</a> or <a href="#tool-rest-api">enhanced refresh</a></td>
+              </tr>
+              <tr>
+                <td>Refresh execution details</td>
+                <td><a href="#tool-refresh-details">UI refresh details</a>; detailed REST behavior for standard on-demand refresh is tenant/version-sensitive</td>
+                <td><a href="#tool-rest-api">Enhanced REST</a> per-object metrics; the 2026 API reference also documents an on-demand example</td>
+              </tr>
+              <tr>
+                <td>Advanced engine telemetry</td>
+                <td>Refresh history plus source/gateway evidence</td>
+                <td><a href="#tool-xmla">XMLA</a>, <a href="#tool-capacity-metrics">Capacity Metrics</a>, <a href="#tool-log-analytics">Log Analytics</a> or <a href="#tool-workspace-monitoring">Workspace Monitoring</a> in addition to <a href="#tool-refresh-details">refresh details</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="small muted">
+          Sources:
+          <a href="#source-1">incremental refresh limits</a>,
+          <a href="#source-5">enhanced refresh</a>,
+          <a href="#source-8">data refresh</a>,
+          <a href="#source-9">large models</a>, and
+          <a href="#tool-xmla">XMLA tools</a>.
+        </p>
+      </section>
+
+      <section class="section" id="symptoms">
+        <p class="eyebrow">Symptom-first diagnosis</p>
+        <h2>Common symptoms, decisive checks, and safe next actions</h2>
+
+        <div class="filter-row no-print" id="categoryFilters" aria-label="Filter symptom cards">
+          <button class="filter-button active" type="button" data-category="all" aria-pressed="true">All</button>
+          <button class="filter-button" type="button" data-category="configuration" aria-pressed="false">Configuration</button>
+          <button class="filter-button" type="button" data-category="performance" aria-pressed="false">Performance</button>
+          <button class="filter-button" type="button" data-category="correctness" aria-pressed="false">Correctness</button>
+          <button class="filter-button" type="button" data-category="gateway" aria-pressed="false">Gateway / credentials</button>
+          <button class="filter-button" type="button" data-category="capacity" aria-pressed="false">Capacity</button>
+          <button class="filter-button" type="button" data-category="api" aria-pressed="false">API / advanced model</button>
+          <button class="filter-button" type="button" data-category="deployment" aria-pressed="false">Deployment</button>
+        </div>
+
+        <div class="symptom-grid" id="symptomGrid">
+          <article class="symptom-card" data-category="configuration" data-search="toggle disabled rangestart rangeend parameter date time filter policy">
+            <span class="badge official">Configuration</span>
+            <h3>Incremental refresh toggle is disabled</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>The table expression does not directly reference both case-sensitive Date/Time parameters.</dd>
+              <dt>Decisive check</dt>
+              <dd>Inspect the final M expression and parameter metadata.</dd>
+              <dt>Safe action</dt>
+              <dd>Create exact <code>RangeStart</code>/<code>RangeEnd</code> parameters and apply a direct date filter.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="configuration performance" data-search="desktop apply slow query folding tiny range full table local filtering mashup">
+            <span class="badge official">Folding</span>
+            <h3>Desktop Close &amp; Apply is slow for a tiny date range</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>The range predicate is not reaching the source, or a type conversion forces local evaluation.</dd>
+              <dt>Decisive check</dt>
+              <dd>Use <a href="#tool-query-diagnostics">Query Diagnostics</a> and <a href="#tool-source-trace">source tracing</a>; confirm both boundaries in the data-bearing request and no unbounded data pull.</dd>
+              <dt>Safe action</dt>
+              <dd>Move the filter earlier, convert parameter values rather than every source row, or move transforms upstream.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="performance capacity" data-search="initial refresh timeout two hours five hours historical load bootstrap large model">
+            <span class="badge official">Initial refresh</span>
+            <h3>Initial service refresh times out</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Full archive load, nonfolding per-partition queries, oversized partitions, source timeout, or capacity memory.</dd>
+              <dt>Decisive check</dt>
+              <dd>Compare source query duration, M-engine metrics, peak memory, and service timeout boundary.</dd>
+              <dt>Safe action</dt>
+              <dd>Fix folding, enable large storage first, reduce range/parallelism, or bootstrap and process partitions in batches.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="configuration api" data-search="partitions not created one partition first refresh policy apply xmla">
+            <span class="badge official">Partitions</span>
+            <h3>Expected partitions are not visible</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>The first service refresh has not applied the policy, or the model is on shared capacity with no <a href="#tool-xmla">XMLA</a> visibility.</dd>
+              <dt>Decisive check</dt>
+              <dd>Confirm a successful first service refresh; on Premium query <code>TMSCHEMA_PARTITIONS</code>.</dd>
+              <dt>Safe action</dt>
+              <dd>Run a monitored initial refresh. Do not infer failure merely because Desktop shows no partitions.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="performance configuration deployment" data-search="every refresh full history scans all rows republish policy folding">
+            <span class="badge danger">High impact</span>
+            <h3>Every refresh behaves like a full historical reload</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Unbounded source requests, table-scoped <code>type:"full"</code> automation with <code>applyRefreshPolicy:false</code>, or a model replacement that requires reinitialization.</dd>
+              <dt>Decisive check</dt>
+              <dd>Trace data-bearing source requests for each partition and inspect deployment and refresh request bodies.</dd>
+              <dt>Safe action</dt>
+              <dd>Restore source-side range predicates and use metadata-preserving deployment for compatible changes.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness" data-search="duplicate unique relationship partition key date moved transaction date changed">
+            <span class="badge official">Correctness</span>
+            <h3>Duplicate or unique-key error after backdated changes</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>A row's partitioning date moved, leaving the old copy in a historical partition and inserting a new copy elsewhere.</dd>
+              <dt>Decisive check</dt>
+              <dd>Search the business key in both the old and new date periods.</dd>
+              <dt>Safe action</dt>
+              <dd>Refresh every affected partition, normally from the earliest changed period through the current refresh range.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness configuration" data-search="missing duplicate boundary range start end inclusive exclusive midnight">
+            <span class="badge official">Boundaries</span>
+            <h3>Rows are missing or duplicated exactly at partition boundaries</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Both boundaries are inclusive or both are exclusive; source precision or time-zone conversion differs.</dd>
+              <dt>Decisive check</dt>
+              <dd>Test rows equal to each adjacent boundary and compare their union.</dd>
+              <dt>Safe action</dt>
+              <dd>Standardize on <code>&gt;= RangeStart</code> and <code>&lt; RangeEnd</code>.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness" data-search="late arrivals historical corrections stale old rows refresh window">
+            <span class="badge recommendation">Policy sizing</span>
+            <h3>Old corrections or late-arriving rows never appear</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>The changed row falls outside the recent refresh window.</dd>
+              <dt>Decisive check</dt>
+              <dd>Compare partition date and modified timestamp against the current window.</dd>
+              <dt>Safe action</dt>
+              <dd>Widen the normal window to the credible correction horizon or selectively process historical partitions.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness" data-search="hard delete soft delete detect data changes deletion remains">
+            <span class="badge official">Delete behavior</span>
+            <h3>Deleted source rows remain in the model</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Detect data changes does not signal hard deletes. A delete disappears when its containing partition is fully reprocessed, but historical partitions are not normally reprocessed.</dd>
+              <dt>Decisive check</dt>
+              <dd>Compare historical key sets or a source deletion/change log.</dd>
+              <dt>Safe action</dt>
+              <dd>Use soft deletes with an updated audit timestamp, CDC/tombstones, or explicit historical reprocessing.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness configuration" data-search="detect data changes skipped period maximum audit timestamp monotonic">
+            <span class="badge official">Change detection</span>
+            <h3>Detect data changes skips a period that changed</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>The period's maximum audit value did not increase, precision is too coarse, or the change is outside the incremental range.</dd>
+              <dt>Decisive check</dt>
+              <dd>Query the period maximum before and after the update.</dd>
+              <dt>Safe action</dt>
+              <dd>Use a monotonic persisted audit value or a Premium custom polling expression.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness configuration" data-search="current day missing complete days timezone utc">
+            <span class="badge official">Complete days</span>
+            <h3>The current day is unexpectedly absent</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd><strong>Only refresh complete days</strong> excludes the incomplete current calendar day.</dd>
+              <dt>Decisive check</dt>
+              <dd>Inspect policy setting and service refresh time zone.</dd>
+              <dt>Safe action</dt>
+              <dd>Disable it if partial-day data is required, or wait until the next complete-day refresh.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness performance" data-search="truncated data 64 mb application insights log analytics azure data explorer">
+            <span class="badge official">Source limit</span>
+            <h3>Refresh succeeds or warns, but source data is truncated</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Connector/query response limit, including documented 64-MB compressed external-query limits for some telemetry sources.</dd>
+              <dt>Decisive check</dt>
+              <dd>Reconcile source counts and bytes for each partition request.</dd>
+              <dt>Safe action</dt>
+              <dd>Use smaller periods or a source-side staging layer that supports reliable partition pruning.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="gateway" data-search="credential oauth one hour access forbidden invalid connection sharepoint dynamics">
+            <span class="badge official">Credentials</span>
+            <h3>Refresh fails after roughly one hour with a credential error</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Microsoft Entra OAuth token expiration during a long load.</dd>
+              <dt>Decisive check</dt>
+              <dd>Compare failure time with authentication messages and source duration.</dd>
+              <dt>Safe action</dt>
+              <dd>Reauthenticate, verify tenant alignment, and shorten partition/source query duration.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="gateway" data-search="gateway unreachable data source access server database mismatch offline version">
+            <span class="badge official">Gateway</span>
+            <h3>Gateway is unreachable or cannot access the source</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Offline/outdated gateway, mismatched server/database identity, missing data-source mapping, permissions, network or certificate issue.</dd>
+              <dt>Decisive check</dt>
+              <dd>Test from the gateway host and inspect gateway service/event logs.</dd>
+              <dt>Safe action</dt>
+              <dd>Update the gateway, repair exact mappings and credentials, and retest source connectivity.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="gateway configuration" data-search="formula firewall privacy dynamic data source relativepath query web contents unsupported refresh">
+            <span class="badge official">Power Query</span>
+            <h3>Formula.Firewall or dynamic data-source error</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Incompatible privacy partitions, runtime-built endpoints, or combining cloud/on-premises sources in a way the service cannot bind.</dd>
+              <dt>Decisive check</dt>
+              <dd>Inspect Data source settings, privacy levels, query dependencies, and the emitted request URL.</dd>
+              <dt>Safe action</dt>
+              <dd>Use static endpoints, supported parameters or <code>Web.Contents</code> options; redesign to one source where possible.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="gateway performance" data-search="salesforce invalid query locator concurrent queries api account 400">
+            <span class="badge official">Salesforce connector</span>
+            <h3>Salesforce returns INVALID_QUERY_LOCATOR, often with HTTP 400</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>The same Salesforce account has too many concurrent queries across Power BI and other API clients; partition refresh can amplify the overlap.</dd>
+              <dt>Decisive check</dt>
+              <dd>Require <code>INVALID_QUERY_LOCATOR</code> in the connector details, then compare refresh concurrency with other jobs using the same Salesforce identity.</dd>
+              <dt>Safe action</dt>
+              <dd>Minimize concurrent queries and avoid overlap. For <a href="#tool-rest-api">enhanced REST</a>/<a href="#tool-xmla">XMLA</a>, lower refresh parallelism; for scheduled refresh, reduce query fan-out or stage Salesforce data first.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="gateway" data-search="scheduled refresh disabled four failures embedded paused">
+            <span class="badge official">Scheduling</span>
+            <h3>Scheduled refresh silently stops running</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Power BI disabled the schedule after four consecutive failures; paused Embedded capacity can disable it after the first failed attempt.</dd>
+              <dt>Decisive check</dt>
+              <dd>Review refresh history and schedule state.</dd>
+              <dt>Safe action</dt>
+              <dd>Fix the root cause, then explicitly re-enable the schedule.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="api" data-search="api 400 refresh already running concurrent request dropped queue">
+            <span class="badge official">REST</span>
+            <h3>Enhanced refresh returns 400 or requests disappear</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Another refresh is active or orchestration submits bursts faster than the model can serialize them.</dd>
+              <dt>Decisive check</dt>
+              <dd>Query active/recent refresh history and retain the <code>Location</code> refresh ID.</dd>
+              <dt>Safe action</dt>
+              <dd>Serialize one active refresh per model and use bounded retry with backoff.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="api capacity" data-search="stuck inprogress unknown capacity paused cancel enhanced refresh">
+            <span class="badge official">Long-running</span>
+            <h3>Refresh remains InProgress or Unknown</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Long source operation, capacity pause/eviction, queued work, client status limitation, or a dropped standard request.</dd>
+              <dt>Decisive check</dt>
+              <dd>Use <a href="#tool-refresh-details">refresh details</a>, <a href="#tool-capacity-metrics">Capacity Metrics</a>, source sessions, and <a href="#tool-gateway-diagnostics">gateway logs</a>.</dd>
+              <dt>Safe action</dt>
+              <dd>Cancel only when supported and justified; inspect transaction/commit mode before retrying.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="api correctness" data-search="partialbatch empty table partial data transactional commit mode">
+            <span class="badge danger">Data availability risk</span>
+            <h3>Model is empty or partially loaded after a failed API refresh</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd><code>commitMode: partialBatch</code> committed some commands before failure.</dd>
+              <dt>Decisive check</dt>
+              <dd>Inspect request body and per-object status.</dd>
+              <dt>Safe action</dt>
+              <dd>Reprocess affected objects transactionally and verify every partition before restoring service.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="capacity performance" data-search="out of memory 0xc13e0003 query memory limit peak memory parallelism">
+            <span class="badge official">Memory</span>
+            <h3>Out-of-memory or resource-governing failure</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Existing model, processing copy, temporary structures, and parallel partitions exceed the governed command/model limit.</dd>
+              <dt>Decisive check</dt>
+              <dd>Inspect approximate peak memory, M-engine peak memory, model size, and parallelism.</dd>
+              <dt>Safe action</dt>
+              <dd>Lower parallelism, process fewer objects, reduce width/cardinality, move calculations upstream, or scale capacity.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="capacity performance" data-search="throttle capacity level node limit execution delay overlap schedule metrics">
+            <span class="badge official">Capacity</span>
+            <h3>Refresh is throttled, delayed, or rejected</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Refresh overlap, excessive background CU, capacity-level concurrency, or node pressure.</dd>
+              <dt>Decisive check</dt>
+              <dd>Use <a href="#tool-capacity-metrics">Capacity Metrics</a> timepoint detail, <a href="#tool-refresh-summary">Admin Refresh Summary</a>, and <code>executionDelayMs</code>.</dd>
+              <dt>Safe action</dt>
+              <dd>Stagger schedules, reduce parallelism, move off-peak, redistribute workspaces, or scale.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="capacity api" data-search="evicted 0xc11c0020 session cancelled retry memory">
+            <span class="badge official">Eviction</span>
+            <h3>Session cancelled because the model was evicted</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Dynamic memory management evicted the model to free resources.</dd>
+              <dt>Decisive check</dt>
+              <dd>Match error <code>0xC11C0020</code> with capacity memory activity.</dd>
+              <dt>Safe action</dt>
+              <dd>Retry once after resources recover; if recurrent, optimize or resize rather than looping retries.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="deployment correctness" data-search="lost history republish replace pbix deployment partitions full refresh">
+            <span class="badge danger">Deployment</span>
+            <h3>Historical data disappears or reloads after deployment</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>A Desktop replacement or breaking deployment replaced service-managed partitions or required a full refresh.</dd>
+              <dt>Decisive check</dt>
+              <dd>Review deployment history and partition inventory before/after the change.</dd>
+              <dt>Safe action</dt>
+              <dd>Restore/reprocess intentionally; use metadata-only comparison and retain partitions for compatible Premium changes.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="deployment configuration" data-search="schema change renamed removed column service refresh fails sync schema">
+            <span class="badge official">Schema</span>
+            <h3>Refresh fails after a source column/table change</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Service data refresh does not perform a general schema synchronization.</dd>
+              <dt>Decisive check</dt>
+              <dd>Refresh/sync schema in Desktop and inspect dependent measures, relationships, RLS and visuals.</dd>
+              <dt>Safe action</dt>
+              <dd>Correct dependencies and deploy metadata deliberately; budget reprocessing if the change is breaking.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness" data-search="refresh succeeded report stale visual browser cache tile query cache">
+            <span class="badge recommendation">Presentation layer</span>
+            <h3>Refresh succeeded but the open report still looks stale</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>The browser visual has not re-queried the refreshed Import model, or query/tile cache processing differed from data refresh.</dd>
+              <dt>Decisive check</dt>
+              <dd>Query the model directly and refresh report visuals/browser.</dd>
+              <dt>Safe action</dt>
+              <dd>Separate model freshness from visual/cache freshness before rerunning data refresh.</dd>
+            </dl>
+          </article>
+
+          <article class="symptom-card" data-category="correctness configuration" data-search="daylight saving dst timezone utc local datetimezone midnight">
+            <span class="badge official">Time zone</span>
+            <h3>Rows shift or duplicate around midnight or daylight saving time</h3>
+            <dl>
+              <dt>Likely cause</dt>
+              <dd>Desktop local and service UTC conversions differ, or local-day boundaries span 23/25 hours.</dd>
+              <dt>Decisive check</dt>
+              <dd>Test exact DST transitions and inspect source/service boundary values.</dd>
+              <dt>Safe action</dt>
+              <dd>Prefer a canonical UTC partition column and explicit, foldable conversion rules.</dd>
+            </dl>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="configuration">
+        <p class="eyebrow">Desktop and source behavior</p>
+        <h2>Configuration and query folding</h2>
+
+        <h3>Known-good baseline</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>let
+    Source = Sql.Database("server", "database"),
+    FactSales = Source{[Schema = "dbo", Item = "FactSales"]}[Data],
+    Filtered = Table.SelectRows(
+        FactSales,
+        each [OrderDateTime] &gt;= RangeStart
+          and [OrderDateTime] &lt; RangeEnd
+    )
+in
+    Filtered</code></pre>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <p class="card-label">Documented requirements</p>
+            <ul>
+              <li>Names are exactly <code>RangeStart</code> and <code>RangeEnd</code>, case-sensitive.</li>
+              <li>Both parameters are Date/Time.</li>
+              <li>The table query directly references both parameters.</li>
+              <li>Use equality on one boundary, not both.</li>
+              <li>Desktop values are only a small development window; the service overrides them.</li>
+            </ul>
+            <p class="small muted">
+              See <a href="#source-2">configuration</a> and
+              <a href="#source-3">troubleshooting</a>.
+            </p>
+          </div>
+          <div class="card">
+            <p class="card-label">Recommended standard</p>
+            <ul>
+              <li>Use the half-open interval <code>[start, end)</code> everywhere.</li>
+              <li>Keep the partition date immutable after insert.</li>
+              <li>Filter before transformations that can prevent source-side evaluation.</li>
+              <li>Use a small test range with a few thousand rows.</li>
+              <li>Prove the emitted SQL/HTTP/file request rather than trusting preview speed alone.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>RangeStart and RangeEnd are service-managed control parameters, not normal
+          refresh-window knobs in the semantic-model Parameters pane.</strong> The service
+          substitutes their values for each generated partition. The regular service
+          Parameters pane controls ordinary query parameters; it isn't the supported control
+          surface for incremental partition boundaries. Inspect the Desktop policy or
+          supported <a href="#tool-xmla">XMLA</a>/<a href="#tool-tom">TOM</a> metadata instead.
+          <a class="cite" href="#source-1">[1]</a><a class="cite" href="#source-31">[31]</a>
+        </div>
+
+        <h3>Integer surrogate date keys</h3>
+        <p>
+          Keep the parameters as Date/Time and convert each parameter to the source integer
+          key. Converting every source key to DateTime is more likely to stop folding.
+          <a class="cite" href="#source-2">[2]</a>
+        </p>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>// Function query named DateKey
+(x as datetime) =&gt;
+    Date.Year(x) * 10000 +
+    Date.Month(x) * 100 +
+    Date.Day(x)
+
+// Table filter
+Table.SelectRows(
+    FactSales,
+    each [OrderDateKey] &gt;= DateKey(RangeStart)
+      and [OrderDateKey] &lt; DateKey(RangeEnd)
+)</code></pre>
+        </div>
+
+        <h3>Folding verification ladder</h3>
+        <ol>
+          <li><strong>Policy dialog:</strong> treat the folding warning as a reason to investigate, not proof either way.</li>
+          <li><strong>Tiny range:</strong> a few thousand rows should not scan or consume resources like the full table.</li>
+          <li><strong><a href="#tool-query-diagnostics">Query Diagnostics</a>:</strong> inspect the Data source query and time spent in source versus local evaluation.</li>
+          <li><strong>Query dependencies:</strong> inspect referenced queries and shared functions for privacy buffering or a step that separates the range filter from the source.</li>
+          <li><strong><a href="#tool-source-trace">Source trace</a>:</strong> <a href="#tool-source-trace">SQL Server Extended Events</a>, <a href="#tool-source-trace">Query Store</a>, connector logs, API request logs, or equivalent.</li>
+          <li><strong>Service proof:</strong> confirm every generated partition sends a bounded request after publication.</li>
+        </ol>
+
+        <div class="callout warning">
+          <strong>Do not use "View Native Query is unavailable" as proof that folding is
+          broken.</strong> Some connectors and transformations are opaque or dynamically
+          evaluated. <a href="#tool-folding-indicators">Power Query Online folding indicators</a> are helpful where available, but
+          source tracing is the final authority.
+          <a class="cite" href="#source-12">[12]</a><a class="cite" href="#source-26">[26]</a>
+        </div>
+
+        <h3>Native-query caveat</h3>
+        <p>
+          Microsoft documentation is version-sensitive here. General folding guidance warns
+          that native SQL can defeat incremental refresh, while the newer feature-specific
+          overview permits a pure-Import pattern when both range bounds are included directly
+          in the source query. <code>Value.NativeQuery(..., [EnableFolding=true])</code> can
+          also preserve later folding for selected connectors.
+          <a class="cite" href="#source-1">[1]</a><a class="cite" href="#source-11">[11]</a><a class="cite" href="#source-13">[13]</a>
+        </p>
+        <div class="callout">
+          <strong>Practical rule:</strong> prefer ordinary table navigation and foldable
+          filters. If native SQL is unavoidable, parameterize or embed both bounds in the
+          actual source request, use a read-only identity, and prove the service query. A
+          fixed native query followed by local range filtering can still create Power BI
+          partitions, but it does not provide source-side incremental loading and operationally
+          defeats the purpose of incremental refresh.
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <p class="card-label">Explicit anti-pattern</p>
+            <h3>Native Query option, then a later range filter</h3>
+            <p>
+              A shape such as <code>Sql.Database(..., [Query = "SELECT ..."])</code> followed
+              by <code>Table.SelectRows</code> does not automatically fold the later
+              <code>RangeStart</code>/<code>RangeEnd</code> predicate. Navigate to the source
+              object and filter, or place both bounds inside the native query.
+            </p>
+          </article>
+          <article class="card">
+            <p class="card-label">Parameterization versus folding</p>
+            <h3>Two separate capabilities</h3>
+            <p>
+              <code>Value.NativeQuery</code> accepts source-specific parameter values, but
+              subsequent <code>EnableFolding=true</code> support is limited to documented
+              connectors. A native query whose source predicate binds
+              <code>RangeStart</code> and <code>RangeEnd</code> can prune at source even when
+              later M steps don't fold; prove both behaviors separately.
+              <a class="cite" href="#source-35">[35]</a><a class="cite" href="#source-36">[36]</a>
+            </p>
+          </article>
+        </div>
+
+        <div class="callout warning">
+          <strong>Oracle legacy guidance:</strong> old troubleshooting pages sometimes
+          recommended ODBC/private provider builds as the default workaround. Current
+          production guidance uses the GA Oracle connector with OCMT, which installs and
+          configures ODP.NET; a bundled managed ODP.NET driver option remains Preview. ODBC can remain a deliberate alternative,
+          but it is no longer the default incremental-refresh recommendation. Oracle is also
+          absent from the current connector list for folding <em>subsequent steps over a
+          native query</em>, so validate native-query behavior separately from ordinary Oracle
+          table-query folding.
+          <a class="cite" href="#source-13">[13]</a><a class="cite" href="#source-32">[32]</a>
+        </div>
+
+        <h3>Files, APIs, and dynamic sources</h3>
+        <p>
+          Incremental refresh can work without relational folding when the parameters prune
+          the source request itself: date-organized folders, static API base URLs with
+          <code>Web.Contents</code> <code>RelativePath</code>/<code>Query</code>, or a Kusto
+          request containing both bounds. Reopening every file or retrieving the whole API
+          history per partition defeats the design.
+          <a class="cite" href="#source-1">[1]</a><a class="cite" href="#source-8">[8]</a>
+        </p>
+      </section>
+
+      <section class="section" id="policy">
+        <p class="eyebrow">Data correctness</p>
+        <h2>Policy sizing, time zones, change detection, and deletes</h2>
+
+        <div class="grid-2">
+          <article class="card">
+            <p class="card-label">Archive/store window</p>
+            <h3>How much history remains in the model</h3>
+            <p>
+              Periods older than the rolling archive range are removed. The setting is a
+              retention rule, not merely a one-time load filter.
+            </p>
+          </article>
+          <article class="card">
+            <p class="card-label">Refresh window</p>
+            <h3>Which recent periods are reprocessed</h3>
+            <p>
+              Size it to the maximum credible delay for late arrivals and corrections, plus
+              operational margin. A one-day window is wrong if records can change for seven days.
+            </p>
+          </article>
+        </div>
+
+        <h3>Partitioning date versus audit date</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Column role</th>
+                <th>Desired behavior</th>
+                <th>Failure if misused</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Partition date</td>
+                <td>Stable/immutable date used by RangeStart and RangeEnd</td>
+                <td>Moving it acts like delete from one partition plus insert into another</td>
+              </tr>
+              <tr>
+                <td>Audit/change timestamp</td>
+                <td>Monotonically advances when a row changes</td>
+                <td>Detect data changes can skip a period if its maximum does not increase</td>
+              </tr>
+              <tr>
+                <td>Soft-delete marker</td>
+                <td>Row remains available and audit timestamp advances</td>
+                <td>Hard deletes are not detected by change detection</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Detect data changes</h3>
+        <ul>
+          <li>Power BI evaluates the maximum selected audit value per period in the incremental range.</li>
+          <li>If the maximum matches the prior value, that period can be skipped.</li>
+          <li>The audit column is cached and can increase cardinality and memory.</li>
+          <li>Hard deletes are not signaled by change detection. They disappear when the containing partition is fully reprocessed; historical deletes otherwise persist.</li>
+          <li>Premium custom <code>pollingExpression</code> can implement a lightweight source readiness/change signal.</li>
+        </ul>
+
+        <h3>Defensive custom polling expressions</h3>
+        <p>
+          A custom <code>pollingExpression</code> must return a lightweight, stable scalar
+          for every evaluated partition, including an empty or null-only result. Use a
+          sentinel that matches the audit column's type and remains constant; a volatile
+          fallback such as the current time would force unnecessary refreshes. The aggregate
+          should fold to the source (or be implemented as a lightweight native
+          <code>MAX</code> query), rather than retrieving the partition merely to compute the
+          polling value locally. The example below is DateTime-specific; use a matching
+          <code>#date</code> or <code>#datetimezone</code> sentinel for those types.
+          <a class="cite" href="#source-4">[4]</a><a class="cite" href="#source-34">[34]</a>
+        </p>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>let
+    PartitionRows = &lt;bounded source expression&gt;,
+    MaxModified =
+        List.Max(
+            List.RemoveNulls(PartitionRows[ModifiedAt]),
+            #datetime(1901, 1, 1, 0, 0, 0)
+        )
+in
+    MaxModified</code></pre>
+        </div>
+
+        <div class="callout danger">
+          <strong>Do not use the old PBIT ZIP/DataModelSchema editing workaround.</strong>
+          Manage custom polling expressions through supported <a href="#tool-xmla">XMLA</a>/<a href="#tool-tom">TOM</a>/<a href="#tool-tmsl">TMSL</a>, <a href="#tool-tabular-editor">Tabular Editor</a>,
+          or validated <a href="#tool-pbip-tmdl">PBIP/TMDL authoring</a>. After bootstrap, selective processing, or
+          <code>dataOnly</code>, inspect partition state and run the required
+          full/calculate processing so calculated tables, calculated columns, relationships,
+          and other dependents are ready.
+        </div>
+
+        <div class="callout warning">
+          <strong>"Only refresh complete days" is a calendar rule, not an ETL-completion
+          rule.</strong> It does not know whether yesterday's warehouse load finished. Use
+          orchestration or a source readiness table for that requirement.
+        </div>
+
+        <h3>Time-zone discipline</h3>
+        <p>
+          Service refreshes default to UTC, but scheduled, on-demand, and REST refreshes can
+          use the configured Refresh time zone. <a href="#tool-xmla">XMLA</a>/<a href="#tool-tmsl">TMSL</a> refreshes default to UTC and do not
+          use that service setting. In M, <code>DateTimeZone.From(datetime)</code> uses the
+          machine's local offset in Desktop but UTC online.
+          <a class="cite" href="#source-1">[1]</a><a class="cite" href="#source-28">[28]</a>
+        </p>
+        <ul>
+          <li>Prefer a canonical UTC partition column where business semantics allow.</li>
+          <li>Convert an instant to UTC before removing its zone; removing the zone alone preserves the clock, not the instant.</li>
+          <li>Test local midnight, spring-forward, and fall-back transitions.</li>
+          <li>Keep source precision aligned with partition granularity; date-only keys cannot distinguish intraday boundaries.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="initial-refresh">
+        <p class="eyebrow">Historical load</p>
+        <h2>Initial refresh and bootstrap strategy</h2>
+
+        <div class="callout">
+          <strong>The first refresh is not "incremental" in workload.</strong> It must create
+          the partition structure and load the complete archive period. Run it manually so
+          its progress and errors can be observed.
+        </div>
+
+        <h3>Preferred sequence</h3>
+        <ol>
+          <li>Prove source-side bounded queries in <a href="#tool-desktop">Power BI Desktop</a> and, where possible, against a test service model.</li>
+          <li>Publish the model with a deliberately small Desktop preview.</li>
+          <li>Configure gateway/cloud connection, credentials, privacy, and refresh time zone.</li>
+          <li>Enable Large semantic model storage format before the historical load when applicable.</li>
+          <li>Run one manual initial refresh and monitor <a href="#tool-refresh-details">refresh details</a>, source, gateway and capacity.</li>
+          <li>Reconcile row counts, dates, boundaries and partition states before enabling the schedule.</li>
+        </ol>
+
+        <h3>Premium bootstrap for very large history</h3>
+        <div class="grid-2">
+          <article class="card">
+            <p class="card-label">Preferred documented method</p>
+            <h3>Apply the policy without loading data</h3>
+            <ol>
+              <li>Connect with <a href="#tool-tabular-editor">Tabular Editor</a> through <a href="#tool-xmla">XMLA</a> read/write.</li>
+              <li>Run <strong>Apply Refresh Policy</strong> to create empty partitions.</li>
+              <li>Process partitions sequentially or in small batches.</li>
+              <li>Perform a final model calculation and validate every partition.</li>
+            </ol>
+          </article>
+          <article class="card">
+            <p class="card-label">Alternative documented method</p>
+            <h3>Publish an intentionally empty table</h3>
+            <ol>
+              <li>Add a temporary filter that excludes all data.</li>
+              <li>Run the first service refresh to create empty partitions.</li>
+              <li>Remove the temporary filter with metadata-only deployment.</li>
+              <li>Load partitions in controlled batches.</li>
+            </ol>
+          </article>
+        </div>
+
+        <div class="callout danger">
+          <strong>Do not remove the temporary filter by routine PBIX replacement.</strong>
+          Republishing the same incremental-refresh model from Desktop removes the accumulated
+          service partitions/data and requires historical reprocessing. Use a
+          metadata-preserving deployment path where supported.
+          <a class="cite" href="#source-4">[4]</a>
+        </div>
+      </section>
+
+      <section class="section" id="observability">
+        <p class="eyebrow">Evidence collection</p>
+        <h2>Observability: find the stage that consumes the time or memory</h2>
+
+        <div class="grid-3">
+          <article class="card">
+            <p class="card-label">Service</p>
+            <h3><a href="#tool-refresh-details">Refresh details</a> and <a href="#tool-monitoring-hub">Monitoring Hub</a></h3>
+            <p>Status, duration, attempts, Data versus Query Cache stage, gateway, capacity and errors.</p>
+          </article>
+          <article class="card">
+            <p class="card-label">Capacity</p>
+            <h3><a href="#tool-capacity-metrics">Capacity Metrics</a> and <a href="#tool-refresh-summary">Refresh Summary</a></h3>
+            <p>Background CU, throttling, operation overlap, timepoint attribution and schedule contention.</p>
+          </article>
+          <article class="card">
+            <p class="card-label">Engine</p>
+            <h3><a href="#tool-rest-api">REST metrics</a>, <a href="#tool-xmla">XMLA</a>, <a href="#tool-log-analytics">Log Analytics</a> or <a href="#tool-workspace-monitoring">Workspace Monitoring</a></h3>
+            <p>Per-attempt CPU, source time, Mashup memory, partition operations and <a href="#tool-xmla">XMLA</a> request IDs.</p>
+          </article>
+        </div>
+
+        <h3>Refresh execution metric fingerprints</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Metric / evidence</th>
+                <th>When it is high</th>
+                <th>Likely investigation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>externalQueryExecutionTimeMs</code></td>
+                <td>Source work dominates</td>
+                <td>Predicate, source plan, partition pruning, locks, indexing, network, gateway transfer</td>
+              </tr>
+              <tr>
+                <td><code>mEngineCpuTimeMs</code></td>
+                <td>Power Query transformation dominates</td>
+                <td>Nonfolding steps, local joins, privacy buffering, custom functions</td>
+              </tr>
+              <tr>
+                <td><code>mEnginePeakMemoryKB</code></td>
+                <td>Mashup memory is large</td>
+                <td>Local filtering, buffering, wide rows, gateway host memory</td>
+              </tr>
+              <tr>
+                <td><code>vertipaqJobCpuTimeMs</code></td>
+                <td>Storage-engine processing dominates</td>
+                <td>High cardinality, wide facts, segment encoding, calculated objects</td>
+              </tr>
+              <tr>
+                <td><code>executionDelayMs</code></td>
+                <td>Work waits before execution</td>
+                <td>Capacity pressure, refresh overlap, throttling or queueing</td>
+              </tr>
+              <tr>
+                <td><code>approximatePeakMemConsumptionKB</code></td>
+                <td>Command approaches memory limit</td>
+                <td>Lower parallelism, smaller object scope, model optimization, capacity size</td>
+              </tr>
+              <tr>
+                <td><code>refreshParallelism</code></td>
+                <td>Many partitions process together</td>
+                <td>Trade throughput against source/gateway/capacity peak load</td>
+              </tr>
+              <tr>
+                <td><code>vertipaqTotalRows</code></td>
+                <td>Unexpected row count</td>
+                <td>Unbounded query, wrong window, duplicate load, source truncation</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3><a href="#tool-rest-api">REST API</a>: retrieve refresh execution details</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>GET https://api.powerbi.com/v1.0/myorg/groups/{workspaceId}/datasets/{datasetId}/refreshes/{refreshId}
+Authorization: Bearer {token}</code></pre>
+        </div>
+        <p class="small muted">
+          The 2026 API reference includes execution metrics for enhanced and an on-demand
+          example. The older conceptual page still describes some detail/cancel behavior as
+          enhanced-only, so tenant-test standard refresh polling before depending on it.
+          <a class="cite" href="#source-5">[5]</a><a class="cite" href="#source-6">[6]</a>
+        </p>
+
+        <h3><a href="#tool-workspace-monitoring">Workspace Monitoring</a>: broad KQL starting point</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>SemanticModelLogs
+| where ItemId == "&lt;semantic-model-id&gt;"
+| where Timestamp &gt; ago(24h)
+| project Timestamp,
+          OperationName,
+          OperationDetailName,
+          DurationMs,
+          CpuTimeMs,
+          Level,
+          Status,
+          OperationId,
+          XmlaObjectPath,
+          EventText
+| order by Timestamp asc</code></pre>
+        </div>
+        <p class="small muted">
+          <a href="#tool-workspace-monitoring">Workspace Monitoring</a> retains 30 days and cannot coexist with <a href="#tool-log-analytics">Azure Log Analytics</a>
+          in the same workspace. Start broad, identify refresh operation names and IDs, then
+          narrow the query.
+          <a class="cite" href="#source-22">[22]</a><a class="cite" href="#source-23">[23]</a>
+        </p>
+      </section>
+
+      <section class="section" id="tools">
+        <p class="eyebrow">Tool selection</p>
+        <h2>Tools and when to use them</h2>
+        <p class="section-intro">
+          Start with the least intrusive tool that can distinguish the failing stage. Use
+          read-only inspection before metadata or partition changes, and reserve write
+          operations for a controlled recovery plan.
+        </p>
+
+        <h3>Authoring, query folding, and source validation</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>Best use cases</th>
+                <th>Access / requirements</th>
+                <th>Official link</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="tool-row" id="tool-desktop">
+                <td>Power BI Desktop and Power Query Editor</td>
+                <td>Create RangeStart/RangeEnd, define the policy, inspect M, test small date windows, and reproduce schema or credential behavior locally.</td>
+                <td>Desktop authoring environment; keep it current.</td>
+                <td><a href="https://learn.microsoft.com/en-us/power-bi/fundamentals/desktop-get-the-desktop" target="_blank" rel="noreferrer">Get Power BI Desktop</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-query-diagnostics">
+                <td>Power Query Diagnostics</td>
+                <td>Separate source time from local Mashup work and inspect emitted SQL/HTTP requests where the connector exposes Data Source Query details.</td>
+                <td>Power Query Editor; some tracing modes can require elevated permissions.</td>
+                <td><a href="https://learn.microsoft.com/en-us/power-query/query-diagnostics" target="_blank" rel="noreferrer">Query Diagnostics</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-folding-indicators">
+                <td>Power Query Online folding indicators and Query Plan</td>
+                <td>Identify the first step that stops folding and inspect the generated query plan where the connector supports it.</td>
+                <td>Power Query Online; indicator availability is connector and host dependent.</td>
+                <td><a href="https://learn.microsoft.com/en-us/power-query/step-folding-indicators" target="_blank" rel="noreferrer">Folding indicators</a> / <a href="https://learn.microsoft.com/en-us/power-query/query-plan" target="_blank" rel="noreferrer">Query Plan</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-source-trace">
+                <td>SQL Server Extended Events, Query Store, and source-native traces</td>
+                <td>Prove that each data-bearing partition request contains both range predicates; inspect execution plans, blocking, pruning, and source duration.</td>
+                <td>Requires source permissions. Use the source's equivalent profiler for Oracle, Kusto, APIs, and other systems.</td>
+                <td><a href="https://learn.microsoft.com/en-us/sql/relational-databases/extended-events/extended-events?view=sql-server-ver17" target="_blank" rel="noreferrer">Extended Events</a> / <a href="https://learn.microsoft.com/en-us/sql/relational-databases/performance/monitoring-performance-by-using-the-query-store" target="_blank" rel="noreferrer">Query Store</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-dax-studio">
+                <td>DAX Studio</td>
+                <td>Run DAX reconciliation queries, inspect model metadata, and analyze VertiPaq storage after refresh.</td>
+                <td>Connect to Desktop or an XMLA-accessible semantic model.</td>
+                <td><a href="https://daxstudio.org/" target="_blank" rel="noreferrer">DAX Studio</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Semantic-model, partition, and automation tools</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>Best use cases</th>
+                <th>Access / requirements</th>
+                <th>Official link</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="tool-row" id="tool-xmla">
+                <td>Power BI XMLA endpoint</td>
+                <td>Connect external tools to inspect model metadata, partitions, DMVs, traces, and advanced refresh operations.</td>
+                <td>Premium, PPU, Embedded, or supported Fabric capacity; write operations require XMLA read/write and permissions.</td>
+                <td><a href="https://learn.microsoft.com/en-us/fabric/enterprise/powerbi/service-premium-connect-tools" target="_blank" rel="noreferrer">XMLA connectivity and tools</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-ssms">
+                <td>SQL Server Management Studio (SSMS)</td>
+                <td>Browse partitions, run DMVs, generate processing scripts, execute TMSL, and use Analysis Services traces.</td>
+                <td>Connect to the workspace XMLA URL; use a current SSMS/client-library version.</td>
+                <td><a href="https://learn.microsoft.com/en-us/sql/ssms/download-sql-server-management-studio-ssms" target="_blank" rel="noreferrer">Download SSMS</a> / <a href="https://learn.microsoft.com/en-us/analysis-services/instances/use-sql-server-profiler-to-monitor-analysis-services?view=power-bi-premium-current" target="_blank" rel="noreferrer">Analysis Services Profiler</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-tabular-editor">
+                <td>Tabular Editor</td>
+                <td>Inspect or edit refresh-policy metadata, apply a policy without loading data, script model changes, and bootstrap partitions.</td>
+                <td>XMLA read/write for service changes; test scripts before production execution.</td>
+                <td><a href="https://tabulareditor.com/" target="_blank" rel="noreferrer">Tabular Editor</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-alm-toolkit">
+                <td>ALM Toolkit</td>
+                <td>Compare model schemas and deploy compatible metadata changes while retaining incremental-refresh data and partitions.</td>
+                <td>XMLA read/write and careful comparison options; review every selected difference.</td>
+                <td><a href="https://alm-toolkit.com/" target="_blank" rel="noreferrer">ALM Toolkit</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-deployment-pipelines">
+                <td>Microsoft Fabric deployment pipelines</td>
+                <td>Promote semantic models across stages while retaining compatible incremental-refresh data/partitions and applying deployment rules.</td>
+                <td>Pipeline and source/target workspace permissions; review unsupported rename/replacement changes before deployment.</td>
+                <td><a href="https://learn.microsoft.com/en-us/fabric/cicd/deployment-pipelines/understand-the-deployment-process" target="_blank" rel="noreferrer">Deployment pipeline process</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-tmsl">
+                <td>Tabular Model Scripting Language (TMSL)</td>
+                <td>Run targeted table/partition refreshes, control policy application/effective date, calculate dependents, and automate repeatable processing.</td>
+                <td>Executed through XMLA clients such as SSMS, PowerShell, or custom automation.</td>
+                <td><a href="https://learn.microsoft.com/en-us/analysis-services/tmsl/tabular-model-scripting-language-tmsl-reference?view=power-bi-premium-current" target="_blank" rel="noreferrer">TMSL reference</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-tom">
+                <td>Tabular Object Model (TOM)</td>
+                <td>Programmatically inspect and modify policies, expressions, partitions, and semantic-model metadata with type-safe .NET APIs.</td>
+                <td>Development tooling and Analysis Services client libraries; XMLA permissions for service models.</td>
+                <td><a href="https://learn.microsoft.com/en-us/analysis-services/tom/introduction-to-the-tabular-object-model-tom-in-analysis-services-amo?view=power-bi-premium-current" target="_blank" rel="noreferrer">TOM introduction</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-powershell">
+                <td>Analysis Services PowerShell</td>
+                <td>Execute TMSL, automate partition batches, collect repeatable outputs, and integrate refresh operations with scheduled jobs.</td>
+                <td>Current SqlServer PowerShell module and XMLA permissions.</td>
+                <td><a href="https://learn.microsoft.com/en-us/analysis-services/powershell/analysis-services-powershell-reference?view=power-bi-premium-current" target="_blank" rel="noreferrer">PowerShell reference</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-rest-api">
+                <td>Power BI REST API / enhanced refresh</td>
+                <td>Trigger asynchronous refreshes, set transactional commit/parallelism/retries/timeouts, target objects, retrieve execution details, and cancel supported requests.</td>
+                <td>Premium-class hosting for enhanced refresh; Microsoft Entra token and Dataset permissions.</td>
+                <td><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/asynchronous-refresh" target="_blank" rel="noreferrer">Enhanced refresh</a> / <a href="https://learn.microsoft.com/en-us/rest/api/power-bi/datasets/get-refresh-execution-details-in-group" target="_blank" rel="noreferrer">Execution details</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-pbip-tmdl">
+                <td>PBIP, TMDL, and VS Code</td>
+                <td>Source-control model metadata, review diffs, validate supported schemas, and author controlled metadata changes.</td>
+                <td>PBIP is Preview; use schema-aware editing, restart Desktop after external edits, and avoid unsupported files.</td>
+                <td><a href="https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-overview" target="_blank" rel="noreferrer">PBIP projects</a> / <a href="https://learn.microsoft.com/en-us/analysis-services/tmdl/tmdl-overview?view=power-bi-premium-current" target="_blank" rel="noreferrer">TMDL</a> / <a href="https://code.visualstudio.com/" target="_blank" rel="noreferrer">VS Code</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Service, gateway, and capacity monitoring tools</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tool</th>
+                <th>Best use cases</th>
+                <th>Access / requirements</th>
+                <th>Official link</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="tool-row" id="tool-refresh-details">
+                <td>Power BI semantic-model refresh history and details</td>
+                <td>Inspect attempts, Data versus Query Cache stages, duration, gateway/capacity context, warnings, and detailed errors for one refresh.</td>
+                <td>Semantic-model access; available from model settings/details and linked Fabric activity surfaces.</td>
+                <td><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-data#semantic-model-refresh-history" target="_blank" rel="noreferrer">Refresh history</a> / <a href="https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-data#visualize-semantic-model-refresh-details" target="_blank" rel="noreferrer">Refresh details</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-monitoring-hub">
+                <td>Fabric Monitoring Hub</td>
+                <td>Find current and historical semantic-model activities across accessible workspaces, filter runs, and open available activity details.</td>
+                <td>Fabric item permissions; visible history depends on the activity view.</td>
+                <td><a href="https://learn.microsoft.com/en-us/fabric/admin/monitoring-hub" target="_blank" rel="noreferrer">Monitoring Hub</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-capacity-metrics">
+                <td>Microsoft Fabric Capacity Metrics app</td>
+                <td>Attribute CU consumption, throttling, background rejection, and timepoint-level operations to the affected item.</td>
+                <td>Capacity admin installs the app and grants report access.</td>
+                <td><a href="https://learn.microsoft.com/en-us/fabric/enterprise/metrics-app" target="_blank" rel="noreferrer">Capacity Metrics</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-refresh-summary">
+                <td>Power BI Admin Refresh Summary</td>
+                <td>Review refresh history, export errors, and identify schedule overlap/contention across Premium capacities.</td>
+                <td>Power BI admin or capacity administration access.</td>
+                <td><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-summaries" target="_blank" rel="noreferrer">Refresh summaries</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-workspace-monitoring">
+                <td>Fabric Workspace Monitoring</td>
+                <td>Query semantic-model operation logs with KQL/SQL, correlate XMLA operation IDs, and analyze refresh steps over 30 days.</td>
+                <td>Premium/Fabric capacity, tenant setting enabled, and Workspace Admin to enable; querying requires at least Contributor. Uses an Eventhouse and cannot coexist with Log Analytics in the same workspace.</td>
+                <td><a href="https://learn.microsoft.com/en-us/fabric/fundamentals/workspace-monitoring-overview" target="_blank" rel="noreferrer">Workspace Monitoring</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-log-analytics">
+                <td>Azure Log Analytics for Power BI</td>
+                <td>Collect Analysis Services engine events, refresh duration, CPU, Mashup memory, command activity, and long-term queryable telemetry.</td>
+                <td>Premium workspace and Azure Log Analytics configuration; mutually exclusive with Workspace Monitoring.</td>
+                <td><a href="https://learn.microsoft.com/en-us/power-bi/transform-model/log-analytics/desktop-log-analytics-overview" target="_blank" rel="noreferrer">Log Analytics overview</a></td>
+              </tr>
+              <tr class="tool-row" id="tool-gateway-diagnostics">
+                <td>On-premises gateway diagnostics, Event Viewer, and performance template</td>
+                <td>Inspect source requests, errors, serialization, spooling, CPU/memory, service restarts, and gateway-host bottlenecks.</td>
+                <td>Gateway administrator and host access; enable Additional logging only temporarily.</td>
+                <td><a href="https://learn.microsoft.com/en-us/data-integration/gateway/service-gateway-performance" target="_blank" rel="noreferrer">Gateway performance</a> / <a href="https://learn.microsoft.com/en-us/power-bi/connect-data/service-gateway-onprem-tshoot" target="_blank" rel="noreferrer">Gateway troubleshooting</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" id="gateway-capacity">
+        <p class="eyebrow">Infrastructure</p>
+        <h2>Gateway, credentials, source, and capacity</h2>
+
+        <h3>Gateway evidence checklist</h3>
+        <div class="grid-2">
+          <div class="card">
+            <p class="card-label">Connectivity and identity</p>
+            <ul>
+              <li>Gateway is current, online, and all cluster members use the same version.</li>
+              <li>Server and database strings match the PBIX/model source identity.</li>
+              <li>Every required on-premises source maps to the same gateway connection.</li>
+              <li>The refresh owner has permission to use each gateway data source.</li>
+              <li>Credentials and privacy levels are configured in the service, not assumed from Desktop.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <p class="card-label">Performance and reliability</p>
+            <ul>
+              <li>Export gateway logs and inspect <a href="#tool-gateway-diagnostics">Event Viewer</a> around the exact refresh ID/time.</li>
+              <li>Use Query Start/Execution and system-counter reports.</li>
+              <li>Watch CPU, memory, source duration, serialization, disk spooling and free disk.</li>
+              <li>Enable Additional logging only temporarily; it can generate substantial data.</li>
+              <li>Correlate gateway RequestId/QueryTrackingId with service and source evidence.</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>Source-side questions</h3>
+        <ol>
+          <li>Does the predicate use the source date column directly and remain sargable?</li>
+          <li>Does the execution plan prune table/file partitions and use a suitable index?</li>
+          <li>Are statistics current and are parameter values producing a poor cached plan?</li>
+          <li>Are blocking, locks, workload throttles, API quotas, or warehouse queues delaying the query?</li>
+          <li>Does each partition return the expected rows and bytes without connector truncation?</li>
+        </ol>
+
+        <div class="callout warning">
+          <strong>Salesforce connector:</strong> current connector documentation still calls
+          out concurrent-query limits for a single account across all client applications and
+          the <code>INVALID_QUERY_LOCATOR</code> error. Do not carry forward the legacy fixed
+          number of concurrent queries unless it is verified against current Salesforce
+          limits. Minimize query fan-out, lower semantic-model refresh parallelism, avoid
+          overlapping jobs that share the account, or stage the extraction in a dataflow,
+          warehouse, or lakehouse.
+          <a class="cite" href="#source-33">[33]</a>
+        </div>
+
+        <h3>Capacity mitigations in safest order</h3>
+        <ol>
+          <li>Stagger overlapping refresh schedules and move heavy work off-peak.</li>
+          <li>Lower <code>maxParallelism</code> or process fewer partitions per request.</li>
+          <li>Remove unnecessary rows/columns and reduce high-cardinality text.</li>
+          <li>Move calculated columns/tables and nonfolding transformations upstream.</li>
+          <li>Use partition/table-level processing instead of full-model processing.</li>
+          <li>Enable large storage and scale-out where appropriate.</li>
+          <li>Move to a capacity with a larger per-model/command memory limit.</li>
+        </ol>
+
+        <div class="callout warning">
+          A high-capacity utilization chart does not by itself prove the refresh caused the
+          failure. Use the <a href="#tool-capacity-metrics">Capacity Metrics</a> timepoint and item/operation detail to attribute
+          CU, throttling, and delay to the exact semantic model operation.
+          <a class="cite" href="#source-18">[18]</a>
+        </div>
+      </section>
+
+      <section class="section" id="xmla">
+        <p class="eyebrow">Premium diagnostics and repair</p>
+        <h2><a href="#tool-xmla">XMLA</a>, partition inventory, <a href="#tool-rest-api">enhanced refresh</a>, and safe repair</h2>
+
+        <div class="callout danger">
+          <strong>Change control required:</strong> before modifying policy-managed
+          partitions, confirm model/workspace identity, export metadata and partition
+          inventory, stop competing refreshes, estimate reload cost, and test on a clone
+          where possible.
+        </div>
+
+        <h3>Read-only partition inventory</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>SELECT * FROM $SYSTEM.TMSCHEMA_TABLES;
+SELECT * FROM $SYSTEM.TMSCHEMA_PARTITIONS;
+
+-- Discover rowsets available in the current endpoint/model.
+SELECT * FROM $SYSTEM.DBSCHEMA_TABLES
+WHERE TABLE_TYPE = 'SCHEMA'
+ORDER BY TABLE_NAME;</code></pre>
+        </div>
+        <p>
+          DMV syntax is SQL-like but does not support normal joins, <code>GROUP BY</code>,
+          <code>LIKE</code>, <code>CAST</code>, or <code>CONVERT</code>. Map table and
+          partition IDs client-side.
+          <a class="cite" href="#source-21">[21]</a>
+        </p>
+
+        <h3>Large-model storage inspection</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>SELECT * FROM SYSTEMRESTRICTSCHEMA(
+  $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMNS,
+  [DATABASE_NAME] = '&lt;semantic-model-name&gt;'
+);
+
+SELECT * FROM SYSTEMRESTRICTSCHEMA(
+  $SYSTEM.DISCOVER_STORAGE_TABLE_COLUMN_SEGMENTS,
+  [DATABASE_NAME] = '&lt;semantic-model-name&gt;'
+);</code></pre>
+        </div>
+
+        <h3><a href="#tool-rest-api">Enhanced REST</a>: ordinary policy-driven refresh</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>POST https://api.powerbi.com/v1.0/myorg/groups/{workspaceId}/datasets/{datasetId}/refreshes
+Content-Type: application/json
+
+{
+  "type": "full",
+  "commitMode": "transactional",
+  "maxParallelism": 2,
+  "retryCount": 1,
+  "timeout": "06:00:00",
+  "applyRefreshPolicy": true,
+  "objects": [
+    { "table": "FactSales" }
+  ]
+}</code></pre>
+        </div>
+
+        <h3><a href="#tool-rest-api">Enhanced REST</a>: target one existing historical partition</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>{
+  "type": "full",
+  "commitMode": "transactional",
+  "maxParallelism": 1,
+  "retryCount": 1,
+  "timeout": "04:00:00",
+  "applyRefreshPolicy": false,
+  "objects": [
+    {
+      "table": "FactSales",
+      "partition": "&lt;existing-partition-name&gt;"
+    }
+  ]
+}</code></pre>
+        </div>
+
+        <h3><a href="#tool-tmsl">TMSL</a>: target one existing partition</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>{
+  "refresh": {
+    "type": "full",
+    "applyRefreshPolicy": false,
+    "objects": [
+      {
+        "database": "Sales Model",
+        "table": "FactSales",
+        "partition": "&lt;existing-partition-name&gt;"
+      }
+    ]
+  }
+}</code></pre>
+        </div>
+
+        <div class="grid-2">
+          <article class="card">
+            <p class="card-label">Why transactional</p>
+            <h3>Preserve the prior committed model</h3>
+            <p>
+              A transactional refresh commits the operation together. Failure leaves the
+              previous committed data available.
+            </p>
+          </article>
+          <article class="card">
+            <p class="card-label">Why not partialBatch by default</p>
+            <h3>Failure can leave partial or empty data</h3>
+            <p>
+              Each command commits separately. It cannot apply the incremental policy with
+              <code>applyRefreshPolicy:true</code> and requires explicit recovery logic.
+            </p>
+          </article>
+        </div>
+
+        <h3>Safe historical-partition repair procedure</h3>
+        <ol>
+          <li>Stop competing refreshes and capture refresh/source correction intervals.</li>
+          <li>Export/script the table, refresh policy, partition names, source expressions, modes and states.</li>
+          <li>Confirm the target is an existing service-created partition whose boundaries cover the corrected rows.</li>
+          <li>Run a targeted transactional full refresh with policy application disabled and conservative parallelism.</li>
+          <li>Poll execution details and verify the partition completes and becomes queryable.</li>
+          <li>If using data-only processing, follow with calculate/recalc.</li>
+          <li>For a moved partition date, refresh both old and new periods and normally every affected period through current.</li>
+          <li>Run the normal policy-driven refresh and confirm rolling, merging, and expiration still work.</li>
+        </ol>
+
+        <h3>Operations to avoid</h3>
+        <ul>
+          <li>Renaming policy-generated partitions.</li>
+          <li>Editing their date-range expressions as an ad-hoc repair.</li>
+          <li>Applying the full refresh policy merely to repair one historical period.</li>
+          <li>Running metadata changes while a refresh is active.</li>
+          <li>Using clear-values or partial-batch operations without a verified reload path.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="deployment">
+        <p class="eyebrow">Lifecycle management</p>
+        <h2>Deployment, republication, policy changes, and schema drift</h2>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Change path</th>
+                <th>Risk to accumulated history</th>
+                <th>Preferred handling</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Routine PBIX replacement from Desktop</td>
+                <td>Replaces the accumulated service partitions/data and requires historical reprocessing</td>
+                <td>Treat as destructive; schedule downtime and reload intentionally</td>
+              </tr>
+              <tr>
+                <td><a href="#tool-alm-toolkit">ALM Toolkit</a> / <a href="#tool-xmla">XMLA</a> metadata-only change</td>
+                <td>Can preserve partitions when the change is compatible and selections are correct</td>
+                <td>Compare metadata, retain/skip incremental partitions, validate target</td>
+              </tr>
+              <tr>
+                <td><a href="#tool-deployment-pipelines">Deployment pipeline</a> to a new stage</td>
+                <td>Data is not copied to a newly created target item</td>
+                <td>Configure target connections/gateway and perform the target initial refresh</td>
+              </tr>
+              <tr>
+                <td><a href="#tool-deployment-pipelines">Deployment pipeline</a> to an existing incremental target</td>
+                <td>Compatible deployments can retain data and partitions while copying the policy; breaking changes are restricted</td>
+                <td>Review the change comparison and refresh only when required</td>
+              </tr>
+              <tr>
+                <td>Breaking schema or source-connection change</td>
+                <td>May require full refresh or rebuilding partitions</td>
+                <td>Test on nonproduction, inventory dependencies, estimate reload cost</td>
+              </tr>
+              <tr>
+                <td>Archive/refresh policy change</td>
+                <td>Can create, merge, refresh, or delete partitions when next applied</td>
+                <td>Review expected partition delta and validate with a controlled effective date</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Schema-change checklist</h3>
+        <ol>
+          <li>Synchronize source schema in Desktop or the chosen model authoring tool.</li>
+          <li>Inspect measures, calculated columns/tables, relationships, hierarchies, RLS, visuals and external tools for dependencies.</li>
+          <li>After external <a href="#tool-pbip-tmdl">PBIP/TMDL edits</a>, validate supported JSON/<a href="#tool-pbip-tmdl">TMDL</a> schemas, restart Desktop so file changes are loaded, avoid unsupported-file edits, and ensure pending <code>unappliedChanges.json</code> won't overwrite expression changes. <a class="cite" href="#source-37">[37]</a></li>
+          <li>Decide whether the change is metadata-compatible or requires data reprocessing.</li>
+          <li>For Premium, use comparison tooling and explicitly preserve incremental partitions where safe.</li>
+          <li>For shared capacity, plan the replacement and complete initial refresh as a controlled outage.</li>
+          <li>Reconfigure gateway/cloud mappings if the target stage or connection identity changed.</li>
+        </ol>
+
+        <div class="callout warning">
+          <a href="#tool-deployment-pipelines">Deployment pipelines</a> support incremental-refresh models that use enhanced metadata
+          (all current Desktop-created or modified models do). For an existing target, a
+          compatible deployment can retain data and partitions and copy the policy. To prevent
+          data loss, deployment is blocked when replacing an incremental model with a
+          nonincremental model, renaming an incremental table, or renaming its noncalculated
+          columns; calculated-column renames are permitted. A new stage still receives
+          metadata without source data, and gateway mapping isn't automatically established
+          on the first deployment to a target.
+          <a class="cite" href="#source-19">[19]</a>
+        </div>
+      </section>
+
+      <section class="section" id="validation">
+        <p class="eyebrow">Prove the repair</p>
+        <h2>Correctness validation after every significant change</h2>
+
+        <h3>Source reconciliation queries</h3>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>-- Boundary and volume by day. Adapt syntax to the source.
+SELECT
+    CAST(OrderDateTime AS date) AS OrderDate,
+    COUNT(*) AS RowCount,
+    MIN(OrderDateTime) AS MinDateTime,
+    MAX(OrderDateTime) AS MaxDateTime
+FROM dbo.FactSales
+WHERE OrderDateTime &gt;= @RangeStart
+  AND OrderDateTime &lt;  @RangeEnd
+GROUP BY CAST(OrderDateTime AS date)
+ORDER BY OrderDate;
+
+-- Late changes outside the ordinary refresh window.
+SELECT COUNT(*) AS LateChangedRows
+FROM dbo.FactSales
+WHERE OrderDateTime &lt; @RefreshWindowStart
+  AND ModifiedAt &gt;= @LastSuccessfulRefresh;</code></pre>
+        </div>
+
+        <h3>Model-side row counts with DAX</h3>
+        <p class="small muted">Run reconciliation queries in <a href="#tool-dax-studio">DAX Studio</a>, <a href="#tool-ssms">SSMS</a>, or another DAX-capable client.</p>
+        <div class="code-block">
+          <button class="copy-button" type="button">Copy</button>
+          <pre><code>EVALUATE
+SUMMARIZECOLUMNS(
+    'Date'[Date],
+    "Rows", COUNTROWS('FactSales')
+)
+ORDER BY 'Date'[Date]</code></pre>
+        </div>
+
+        <div class="grid-3">
+          <article class="card">
+            <p class="card-label">Boundary proof</p>
+            <h3>Every row exactly once</h3>
+            <p>Test values equal to start/end, subsecond precision, midnight, null dates, and adjacent partition unions.</p>
+          </article>
+          <article class="card">
+            <p class="card-label">Freshness proof</p>
+            <h3>Expected max business/audit time</h3>
+            <p>Compare source and model max partition date and max modified timestamp, not only refresh status.</p>
+          </article>
+          <article class="card">
+            <p class="card-label">Delete proof</p>
+            <h3>Key-set or tombstone reconciliation</h3>
+            <p>Validate hard deletes explicitly; a successful incremental refresh does not prove historical deletions were removed.</p>
+          </article>
+        </div>
+
+        <h3>Minimum post-repair acceptance criteria</h3>
+        <ul>
+          <li>All expected partitions are present, queryable, and in the expected date range.</li>
+          <li>Source and model counts reconcile by period within an explained tolerance.</li>
+          <li>No duplicate business keys exist across adjacent or repaired partitions.</li>
+          <li>Late-arrival and historical-correction test records appear.</li>
+          <li>Expected soft/hard delete behavior is confirmed.</li>
+          <li>The next normal policy refresh succeeds and preserves the repair.</li>
+          <li>Reports query the refreshed model and visuals display current results.</li>
+        </ul>
+      </section>
+
+      <section class="section" id="runbooks">
+        <p class="eyebrow">Operational recovery</p>
+        <h2>Focused runbooks</h2>
+
+        <details open>
+          <summary>Runbook A: initial refresh timeout</summary>
+          <div>
+            <ol>
+              <li>Confirm the failure is the initial historical load.</li>
+              <li>Trace source requests and verify every partition is bounded.</li>
+              <li>Separate source time, Mashup time, VertiPaq time, delay and peak memory.</li>
+              <li>Enable large storage if supported and not already enabled.</li>
+              <li>Reduce archive scope only if business retention permits.</li>
+              <li>Lower parallelism and tune source-side pruning/indexing.</li>
+              <li>On Premium, bootstrap and load partitions in controlled batches.</li>
+              <li>Reconcile all periods before enabling the recurring schedule.</li>
+            </ol>
+          </div>
+        </details>
+
+        <details>
+          <summary>Runbook B: historical correction or moved transaction date</summary>
+          <div>
+            <ol>
+              <li>Identify the business keys and their old/new partition dates.</li>
+              <li>Determine the earliest affected historical partition.</li>
+              <li>Stop competing refreshes and export partition/policy metadata.</li>
+              <li>Refresh old, new, and every affected period through current with policy disabled.</li>
+              <li>Recalculate if required.</li>
+              <li>Validate unique keys, period counts, totals, and the next policy refresh.</li>
+              <li>Fix the source process so the partition date remains immutable.</li>
+            </ol>
+          </div>
+        </details>
+
+        <details>
+          <summary>Runbook C: memory or throttling failure</summary>
+          <div>
+            <ol>
+              <li>Capture error code, peak memory, M-engine memory, parallelism and execution delay.</li>
+              <li>Use <a href="#tool-capacity-metrics">Capacity Metrics</a> timepoint detail to attribute concurrent work.</li>
+              <li>Retry only after transient pressure clears; avoid rapid loops.</li>
+              <li>Reduce partition count per request and parallelism.</li>
+              <li>Remove high-cardinality/wide columns and upstream local calculations.</li>
+              <li>Move refresh off-peak or redistribute workspaces.</li>
+              <li>Scale capacity if the optimized workload still exceeds the governed limit.</li>
+            </ol>
+          </div>
+        </details>
+
+        <details>
+          <summary>Runbook D: model partially loaded after partialBatch failure</summary>
+          <div>
+            <ol>
+              <li>Block user access or communicate degraded state.</li>
+              <li>Retrieve per-object refresh status and partition states.</li>
+              <li>Inventory which commands committed and which failed.</li>
+              <li>Reprocess affected tables/partitions transactionally.</li>
+              <li>Calculate/recalc dependents as needed.</li>
+              <li>Reconcile counts and readiness for every object.</li>
+              <li>Change orchestration to transactional unless partial commits are an explicit design requirement.</li>
+            </ol>
+          </div>
+        </details>
+
+        <details>
+          <summary>Runbook E: history lost or reload triggered after deployment</summary>
+          <div>
+            <ol>
+              <li>Confirm whether the target model or partitions were replaced.</li>
+              <li>Stop additional deployments and preserve current metadata/evidence.</li>
+              <li>Choose restore, controlled historical reprocessing, or bootstrap based on available backups and hosting.</li>
+              <li>Reconfigure credentials/gateway for a newly created target item.</li>
+              <li>Validate policy and complete the historical load.</li>
+              <li>Adopt metadata comparison/retain-partition deployment for future compatible changes.</li>
+            </ol>
+          </div>
+        </details>
+
+        <details>
+          <summary>Runbook F: refresh succeeds but data is stale</summary>
+          <div>
+            <ol>
+              <li>Query the semantic model directly to separate model data from report visual cache.</li>
+              <li>Check max partition date, audit timestamp, and period row counts.</li>
+              <li>Determine whether the row is outside the refresh window or skipped by change detection.</li>
+              <li>Check complete-days and refresh time-zone settings.</li>
+              <li>Check hard-delete behavior and mutable partition dates.</li>
+              <li>Target the affected historical period if required, then validate the next policy refresh.</li>
+            </ol>
+          </div>
+        </details>
+      </section>
+
+      <section class="section" id="prevention">
+        <p class="eyebrow">Design and operations</p>
+        <h2>Prevention checklist</h2>
+        <p class="section-intro">
+          The checklist is interactive for this browser session only; it does not save data.
+        </p>
+
+        <div class="progress" aria-hidden="true">
+          <div class="progress-bar" id="checklistProgress"></div>
+        </div>
+        <p class="small muted" id="checklistStatus">0 of 18 complete</p>
+
+        <ul class="checklist" id="preventionChecklist">
+          <li><label><input type="checkbox"> <span>RangeStart and RangeEnd use exact case-sensitive names and Date/Time type.</span></label></li>
+          <li><label><input type="checkbox"> <span>Every incremental table uses exactly one inclusive boundary, preferably <code>&gt;= start</code> and <code>&lt; end</code>.</span></label></li>
+          <li><label><input type="checkbox"> <span>A tiny Desktop range loads quickly and source tracing proves bounded requests.</span></label></li>
+          <li><label><input type="checkbox"> <span>The partition date is immutable and has a documented time-zone/precision contract.</span></label></li>
+          <li><label><input type="checkbox"> <span>The refresh window covers the maximum late-arrival and correction horizon.</span></label></li>
+          <li><label><input type="checkbox"> <span>Detect-data-changes uses a monotonic audit value and documented delete behavior.</span></label></li>
+          <li><label><input type="checkbox"> <span>Hard deletes use tombstones/soft deletes or a planned historical reconciliation.</span></label></li>
+          <li><label><input type="checkbox"> <span>Complete-days and refresh time-zone settings match business expectations.</span></label></li>
+          <li><label><input type="checkbox"> <span>Each incremental table reads from one source, or multi-source behavior is deliberately tested.</span></label></li>
+          <li><label><input type="checkbox"> <span>Gateway, cloud connections, credentials and privacy levels are configured in the service.</span></label></li>
+          <li><label><input type="checkbox"> <span>Large model storage is enabled before the first large historical load where supported.</span></label></li>
+          <li><label><input type="checkbox"> <span>The initial refresh has a monitored/bootstrapped plan and source-capacity cost estimate.</span></label></li>
+          <li><label><input type="checkbox"> <span>Refresh orchestration serializes one active operation per semantic model.</span></label></li>
+          <li><label><input type="checkbox"> <span>Enhanced refresh defaults to transactional commit and conservative parallelism.</span></label></li>
+          <li><label><input type="checkbox"> <span>Deployment preserves partitions for compatible Premium changes or explicitly plans a reload.</span></label></li>
+          <li><label><input type="checkbox"> <span>Source schema changes are tested with dependency and reprocessing analysis.</span></label></li>
+          <li><label><input type="checkbox"> <span>Operational monitoring captures refresh IDs, gateway/source evidence, capacity and engine metrics.</span></label></li>
+          <li><label><input type="checkbox"> <span>Post-refresh validation reconciles counts, boundaries, freshness, duplicates and deletes.</span></label></li>
+        </ul>
+      </section>
+
+      <section class="section" id="escalation">
+        <p class="eyebrow">When internal evidence is exhausted</p>
+        <h2>Build a useful support package</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Identity and chronology</h3>
+            <ul>
+              <li>Tenant, capacity/SKU, workspace and semantic model IDs.</li>
+              <li>Refresh ID/request ID, trigger type, UTC start/end, attempt count.</li>
+              <li>Desktop, gateway, <a href="#tool-ssms">SSMS</a>/client-library versions.</li>
+              <li>Recent deployment, credential, gateway, capacity or source changes.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Technical evidence</h3>
+            <ul>
+              <li>Full service/engine error and <code>serviceExceptionJson</code>.</li>
+              <li>Execution metrics and per-object/partition status.</li>
+              <li>Partition/policy inventory and relevant <a href="#tool-tmsl">TMSL</a> request.</li>
+              <li><a href="#tool-gateway-diagnostics">Gateway logs</a>, source query/plan, <a href="#tool-capacity-metrics">Capacity Metrics</a> timepoint.</li>
+              <li>Expected versus actual period counts and boundary examples.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout">
+          Include a minimal reproduction if possible: one affected table, the M expression,
+          policy settings, source schema, a narrow failing date range, and exact expected
+          versus actual rows. Redact credentials and sensitive business data.
+        </div>
+      </section>
+
+      <section class="section" id="sources">
+        <p class="eyebrow">Research basis</p>
+        <h2>Primary sources</h2>
+        <p class="section-intro">
+          Microsoft documentation was prioritized because refresh behavior, limits, APIs,
+          telemetry, and UI capabilities change. Recommendations in this guide are labeled
+          or phrased separately from documented behavior.
+        </p>
+
+        <ol class="source-list">
+          <li id="source-1"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/incremental-refresh-overview" target="_blank" rel="noreferrer">Incremental refresh overview</a></li>
+          <li id="source-2"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/incremental-refresh-configure" target="_blank" rel="noreferrer">Configure incremental refresh</a></li>
+          <li id="source-3"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/incremental-refresh-troubleshoot" target="_blank" rel="noreferrer">Troubleshoot incremental refresh</a></li>
+          <li id="source-4"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/incremental-refresh-xmla" target="_blank" rel="noreferrer">Advanced incremental refresh with XMLA</a></li>
+          <li id="source-5"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/asynchronous-refresh" target="_blank" rel="noreferrer">Enhanced refresh REST API</a></li>
+          <li id="source-6"><a href="https://learn.microsoft.com/en-us/rest/api/power-bi/datasets/get-refresh-execution-details-in-group" target="_blank" rel="noreferrer">Get refresh execution details</a></li>
+          <li id="source-7"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-troubleshooting-refresh-scenarios" target="_blank" rel="noreferrer">Troubleshoot refresh scenarios</a></li>
+          <li id="source-8"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-data" target="_blank" rel="noreferrer">Data refresh in Power BI</a></li>
+          <li id="source-9"><a href="https://learn.microsoft.com/en-us/fabric/enterprise/powerbi/service-premium-large-models" target="_blank" rel="noreferrer">Large semantic models</a></li>
+          <li id="source-10"><a href="https://learn.microsoft.com/en-us/fabric/enterprise/powerbi/service-premium-connect-tools" target="_blank" rel="noreferrer">XMLA connectivity and tools</a></li>
+          <li id="source-11"><a href="https://learn.microsoft.com/en-us/power-bi/guidance/power-query-folding" target="_blank" rel="noreferrer">Power BI query-folding guidance</a></li>
+          <li id="source-12"><a href="https://learn.microsoft.com/en-us/power-query/query-diagnostics" target="_blank" rel="noreferrer">Power Query Diagnostics</a></li>
+          <li id="source-13"><a href="https://learn.microsoft.com/en-us/power-query/native-query-folding" target="_blank" rel="noreferrer">Folding on native queries</a></li>
+          <li id="source-14"><a href="https://learn.microsoft.com/en-us/power-query/data-privacy-firewall" target="_blank" rel="noreferrer">Data Privacy Firewall</a></li>
+          <li id="source-15"><a href="https://learn.microsoft.com/en-us/data-integration/gateway/service-gateway-performance" target="_blank" rel="noreferrer">Gateway performance monitoring</a></li>
+          <li id="source-16"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/service-gateway-onprem-tshoot" target="_blank" rel="noreferrer">Troubleshoot on-premises gateway</a></li>
+          <li id="source-17"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-summaries" target="_blank" rel="noreferrer">Refresh summaries</a></li>
+          <li id="source-18"><a href="https://learn.microsoft.com/en-us/fabric/enterprise/metrics-app" target="_blank" rel="noreferrer">Fabric Capacity Metrics app</a></li>
+          <li id="source-19"><a href="https://learn.microsoft.com/en-us/fabric/cicd/deployment-pipelines/understand-the-deployment-process" target="_blank" rel="noreferrer">Deployment pipeline process</a></li>
+          <li id="source-20"><a href="https://learn.microsoft.com/en-us/analysis-services/tmsl/refresh-command-tmsl?view=power-bi-premium-current" target="_blank" rel="noreferrer">TMSL Refresh command</a></li>
+          <li id="source-21"><a href="https://learn.microsoft.com/en-us/analysis-services/instances/use-dynamic-management-views-dmvs-to-monitor-analysis-services?view=power-bi-premium-current" target="_blank" rel="noreferrer">Analysis Services DMVs</a></li>
+          <li id="source-22"><a href="https://learn.microsoft.com/en-us/fabric/fundamentals/workspace-monitoring-overview" target="_blank" rel="noreferrer">Workspace Monitoring overview</a></li>
+          <li id="source-23"><a href="https://learn.microsoft.com/en-us/fabric/enterprise/powerbi/semantic-model-operations" target="_blank" rel="noreferrer">Semantic model operation logs</a></li>
+          <li id="source-24"><a href="https://learn.microsoft.com/en-us/power-bi/transform-model/log-analytics/desktop-log-analytics-overview" target="_blank" rel="noreferrer">Azure Log Analytics for Power BI</a></li>
+          <li id="source-25"><a href="https://learn.microsoft.com/en-us/fabric/admin/monitoring-hub" target="_blank" rel="noreferrer">Fabric Monitoring Hub</a></li>
+          <li id="source-26"><a href="https://learn.microsoft.com/en-us/power-query/step-folding-indicators" target="_blank" rel="noreferrer">Query-folding indicators</a></li>
+          <li id="source-27"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/service-admin-troubleshoot-unsupported-data-source-for-refresh" target="_blank" rel="noreferrer">Unsupported data source troubleshooting</a></li>
+          <li id="source-28"><a href="https://learn.microsoft.com/en-us/powerquery-m/datetimezone-from" target="_blank" rel="noreferrer">DateTimeZone.From</a></li>
+          <li id="source-29"><a href="https://learn.microsoft.com/en-us/powerquery-m/datetimezone-toutc" target="_blank" rel="noreferrer">DateTimeZone.ToUtc</a> and <a href="https://learn.microsoft.com/en-us/powerquery-m/datetimezone-removezone" target="_blank" rel="noreferrer">DateTimeZone.RemoveZone</a></li>
+          <li id="source-30"><a href="https://learn.microsoft.com/en-us/power-query/query-folding-basics" target="_blank" rel="noreferrer">Query folding basics</a></li>
+          <li id="source-31"><a href="https://learn.microsoft.com/en-us/power-bi/connect-data/service-parameters" target="_blank" rel="noreferrer">Edit parameter settings in the Power BI service</a></li>
+          <li id="source-32"><a href="https://learn.microsoft.com/en-us/power-query/connectors/oracle-database" target="_blank" rel="noreferrer">Oracle database connector</a></li>
+          <li id="source-33"><a href="https://learn.microsoft.com/en-us/power-query/connectors/salesforce-objects" target="_blank" rel="noreferrer">Salesforce Objects connector limitations</a></li>
+          <li id="source-34"><a href="https://learn.microsoft.com/en-us/powerquery-m/list-max" target="_blank" rel="noreferrer">List.Max</a></li>
+          <li id="source-35"><a href="https://learn.microsoft.com/en-us/powerquery-m/value-nativequery" target="_blank" rel="noreferrer">Value.NativeQuery</a></li>
+          <li id="source-36"><a href="https://learn.microsoft.com/en-us/power-query/native-database-query" target="_blank" rel="noreferrer">Native database queries</a></li>
+          <li id="source-37"><a href="https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-overview" target="_blank" rel="noreferrer">Power BI Desktop projects and external metadata changes</a></li>
+        </ol>
+      </section>
+    </main>
+  </div>
+
+  <footer class="footer">
+    <p>
+      Prepared July 14, 2026. Scope is Power BI Import-mode semantic models with incremental
+      refresh; hybrid/DirectQuery behavior is referenced only where it changes troubleshooting.
+    </p>
+  </footer>
+
+  <button class="back-top no-print" id="backTop" type="button" aria-label="Back to top">Top</button>
+
+  <script>
+    const triageContent = {
+      desktop: {
+        title: "Desktop setup lane",
+        steps: [
+          "Confirm exact RangeStart and RangeEnd names and Date/Time types.",
+          "Inspect the M expression for one inclusive and one exclusive boundary.",
+          "Set a tiny date range and run a Desktop source-query diagnostic.",
+          "Trace the source request and prove both bounds are pushed down.",
+          "Resolve type, privacy, dynamic-source, or native-query issues before publishing."
+        ]
+      },
+      initial: {
+        title: "Initial service refresh lane",
+        steps: [
+          "Confirm this is the first policy application and historical archive load.",
+          "Enable large model storage before the load when supported.",
+          "Inspect source time, Mashup time, VertiPaq time, peak memory and execution delay.",
+          "Fix folding/source pruning and lower parallelism before increasing retries.",
+          "For very large Premium models, bootstrap and load partitions in controlled batches."
+        ]
+      },
+      recurring: {
+        title: "Recurring refresh lane",
+        steps: [
+          "Compare duration and rows with prior successful refreshes.",
+          "Trace whether each recent partition request remains bounded.",
+          "Check credentials, gateway health, source plan changes and capacity overlap.",
+          "Inspect policy changes, deployment history and applyRefreshPolicy usage.",
+          "Validate the next normal refresh after any targeted repair."
+        ]
+      },
+      correctness: {
+        title: "Data correctness lane",
+        steps: [
+          "Separate model freshness from report visual/cache freshness.",
+          "Reconcile source and model counts by period and exact boundaries.",
+          "Check late arrivals, corrections outside the window, and changed partition dates.",
+          "Validate Detect data changes maximum values and hard-delete behavior.",
+          "Refresh only the affected historical periods, then prove the next policy refresh."
+        ]
+      },
+      api: {
+        title: "API / advanced model lane",
+        steps: [
+          "Retain the refresh ID, request body, commit mode, object scope and effective date.",
+          "Serialize one active refresh per model and retrieve per-object status.",
+          "Prefer transactional commit; inspect partialBatch damage before retrying.",
+          "Inventory policy and partitions before targeted processing.",
+          "Use applyRefreshPolicy:false for a named historical-partition repair and verify recalculation."
+        ]
+      }
+    };
+
+    const triagePanel = document.getElementById("triagePanel");
+    const triageButtons = [...document.querySelectorAll(".triage-button")];
+
+    function renderTriage(lane) {
+      const item = triageContent[lane];
+      triagePanel.replaceChildren();
+      const heading = document.createElement("h3");
+      heading.textContent = item.title;
+      const list = document.createElement("ol");
+      item.steps.forEach((step) => {
+        const li = document.createElement("li");
+        li.textContent = step;
+        list.appendChild(li);
+      });
+      triagePanel.append(heading, list);
+    }
+
+    triageButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        triageButtons.forEach((item) => {
+          item.classList.remove("active");
+          item.setAttribute("aria-pressed", "false");
+        });
+        button.classList.add("active");
+        button.setAttribute("aria-pressed", "true");
+        renderTriage(button.dataset.lane);
+      });
+    });
+    renderTriage("desktop");
+
+    const searchInput = document.getElementById("guideSearch");
+    const symptomCards = [...document.querySelectorAll(".symptom-card")];
+    const filterButtons = [...document.querySelectorAll(".filter-button")];
+    const searchStatus = document.getElementById("searchStatus");
+    let activeCategory = "all";
+
+    function applySymptomFilters() {
+      const term = searchInput.value.trim().toLowerCase();
+      let visible = 0;
+      symptomCards.forEach((card) => {
+        const matchesCategory =
+          activeCategory === "all" || card.dataset.category.split(" ").includes(activeCategory);
+        const haystack = `${card.textContent} ${card.dataset.search}`.toLowerCase();
+        const matchesTerm = !term || haystack.includes(term);
+        card.hidden = !(matchesCategory && matchesTerm);
+        if (!card.hidden) visible += 1;
+      });
+      searchStatus.textContent = `Showing ${visible} of ${symptomCards.length} symptom cards`;
+    }
+
+    searchInput.addEventListener("input", applySymptomFilters);
+    filterButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        activeCategory = button.dataset.category;
+        filterButtons.forEach((item) => {
+          item.classList.remove("active");
+          item.setAttribute("aria-pressed", "false");
+        });
+        button.classList.add("active");
+        button.setAttribute("aria-pressed", "true");
+        applySymptomFilters();
+      });
+    });
+    applySymptomFilters();
+
+    document.querySelectorAll(".copy-button").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const text = button.nextElementSibling.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+        }
+        const prior = button.textContent;
+        button.textContent = "Copied";
+        window.setTimeout(() => {
+          button.textContent = prior;
+        }, 1200);
+      });
+    });
+
+    const checklist = [...document.querySelectorAll("#preventionChecklist input[type='checkbox']")];
+    const checklistProgress = document.getElementById("checklistProgress");
+    const checklistStatus = document.getElementById("checklistStatus");
+
+    function updateChecklist() {
+      const completed = checklist.filter((item) => item.checked).length;
+      const percent = checklist.length ? (completed / checklist.length) * 100 : 0;
+      checklistProgress.style.width = `${percent}%`;
+      checklistStatus.textContent = `${completed} of ${checklist.length} complete`;
+    }
+
+    checklist.forEach((item) => item.addEventListener("change", updateChecklist));
+    updateChecklist();
+
+    document.getElementById("printButton").addEventListener("click", () => window.print());
+
+    const themeButton = document.getElementById("themeButton");
+    themeButton.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      const next = current === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+    });
+
+    const backTop = document.getElementById("backTop");
+    window.addEventListener("scroll", () => {
+      backTop.classList.toggle("visible", window.scrollY > 900);
+    }, { passive: true });
+    backTop.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  </script>
+</body>
+</html>
